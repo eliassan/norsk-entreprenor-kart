@@ -16,6 +16,7 @@ import type {
 } from '../types/contracts.ts';
 import { getMessages } from '../i18n/index.ts';
 import { searchGeonorge } from '../services/geonorge.ts';
+import { CategoryBadge } from './CategoryIcon.tsx';
 
 type DropdownItem =
   | { type: 'contractor'; id: string; hit: LocalSearchHit }
@@ -383,11 +384,7 @@ export function SearchFilterBar({
                       }`}
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
-                        <span
-                          className="h-2.5 w-2.5 shrink-0 rounded-full"
-                          style={{ backgroundColor: catMeta?.color ?? '#475569' }}
-                          aria-hidden="true"
-                        />
+                        <CategoryBadge cat={hit.cat} size="sm" isApproved={hit.isApproved} />
                         <div className="min-w-0">
                           <div className="truncate font-medium">{hit.name}</div>
                           <div className="truncate text-xs text-slate-500">
@@ -507,11 +504,7 @@ export function SearchFilterBar({
                 aria-label={t.filters.removeFilter(label)}
                 className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-slate-900 bg-slate-900 px-2.5 py-0.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-blue-600"
               >
-                <span
-                  className="h-2 w-2 shrink-0 rounded-full"
-                  style={{ backgroundColor: cat.color }}
-                  aria-hidden="true"
-                />
+                <CategoryBadge cat={catId} size="xs" />
                 <span>{label}</span>
                 <X className="h-3 w-3 opacity-80" aria-hidden="true" />
               </button>

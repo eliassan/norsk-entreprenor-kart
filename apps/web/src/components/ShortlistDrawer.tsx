@@ -3,6 +3,7 @@ import { Award, Star, Trash2, X } from 'lucide-react';
 import { CATEGORY_BY_ID } from '@norsk-entreprenor-kart/shared';
 import type { ShortlistDrawerProps } from '../types/contracts.ts';
 import { getMessages } from '../i18n/index.ts';
+import { CategoryBadge } from './CategoryIcon.tsx';
 
 export function ShortlistDrawer({
   open,
@@ -99,11 +100,9 @@ export function ShortlistDrawer({
                       aria-label={t.shortlist.selectItem(contractor.name)}
                       className="flex min-w-0 flex-1 items-start gap-2.5 text-left focus-visible:outline-2 focus-visible:outline-blue-600"
                     >
-                      <span
-                        className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: catMeta?.color ?? '#475569' }}
-                        aria-hidden="true"
-                      />
+                      <span className="mt-0.5 shrink-0">
+                        <CategoryBadge cat={contractor.cat} size="sm" isApproved={contractor.isApproved} />
+                      </span>
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-sm font-medium text-slate-900">
                           {contractor.name}

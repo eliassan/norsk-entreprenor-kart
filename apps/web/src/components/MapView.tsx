@@ -7,12 +7,12 @@ import maplibregl, {
   type MapMouseEvent,
 } from 'maplibre-gl';
 import {
-  CATEGORIES,
   CATEGORY_BY_ID,
   type CategoryId,
   type ContractorRecord,
 } from '@norsk-entreprenor-kart/shared';
 import type { MapViewProps, MapViewport, WorkerResponse } from '../types/contracts.ts';
+import { CategoryBadge, registerCategoryPinSprites } from './CategoryIcon.tsx';
 import { OverlapPopover } from './OverlapPopover.tsx';
 
 const OPENFREEMAP_LIBERTY_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
@@ -27,15 +27,6 @@ const EMPTY_FEATURE_COLLECTION: GeoJSON.FeatureCollection = {
   type: 'FeatureCollection',
   features: [],
 };
-
-const CATEGORY_COLOR_EXPRESSION: ExpressionSpecification = [
-  'match',
-  ['get', 'cat'],
-  CATEGORIES[0].id,
-  CATEGORIES[0].color,
-  ...CATEGORIES.slice(1).flatMap((c) => [c.id, c.color]),
-  '#475569',
-];
 
 type InternalWorkerResponse =
   | WorkerResponse
@@ -66,8 +57,19 @@ function buildSelectedFilter(selectedOrgnr: string | null): FilterSpecification 
   ];
 }
 
-function buildSelectedRadius(selectedOrgnr: string | null): ExpressionSpecification {
-  return ['case', ['==', ['get', 'orgnr'], selectedOrgnr ?? ''], 9, 6.5];
+function buildSelectedIconSize(selectedOrgnr: string | null): ExpressionSpecification {
+  const target = selectedOrgnr ?? '';
+  return [
+    'interpolate',
+    ['linear'],
+    ['zoom'],
+    10,
+    ['case', ['==', ['get', 'orgnr'], target], 1.0, 0.72],
+    14,
+    ['case', ['==', ['get', 'orgnr'], target], 1.18, 0.92],
+    17,
+    ['case', ['==', ['get', 'orgnr'], target], 1.28, 1.05],
+  ];
 }
 
 function findPlaceLabelBeforeId(map: maplibregl.Map): string | undefined {
@@ -219,10 +221,18 @@ export function MapView({
 
     mapRef.current = map;
     mapLoadedRef.current = false;
+    let unmounted = false;
 
     map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'bottom-right');
 
-    const handleLoad = () => {
+    const handleLoad = async () => {
+      try {
+        await registerCategoryPinSprites(map);
+      } catch {
+        // Ignore sprite registration failure if unmounted mid-load
+      }
+      if (unmounted) return;
+
       mapLoadedRef.current = true;
       const beforeId = findPlaceLabelBeforeId(map);
 
@@ -304,8 +314,8 @@ export function MapView({
             source: SOURCE_ID,
             filter: buildSelectedFilter(selectedOrgnrRef.current),
             paint: {
-              'circle-radius': 13,
-              'circle-color': 'rgba(37, 99, 235, 0.2)',
+              'circle-radius': 17,
+              'circle-color': 'rgba(37, 99, 235, 0.16)',
               'circle-stroke-width': 2.5,
               'circle-stroke-color': '#0f172a',
             },
@@ -318,25 +328,19 @@ export function MapView({
         map.addLayer(
           {
             id: UNCLUSTERED_LAYER_ID,
-            type: 'circle',
+            type: 'symbol',
             source: SOURCE_ID,
             filter: ['!', ['has', 'point_count']],
-            paint: {
-              'circle-color': CATEGORY_COLOR_EXPRESSION,
-              'circle-radius': buildSelectedRadius(selectedOrgnrRef.current),
-              'circle-opacity': 0.9,
-              'circle-stroke-width': [
-                'case',
-                ['boolean', ['get', 'isApproved'], false],
-                2.5,
-                1.5,
+            layout: {
+              'icon-image': [
+                'concat',
+                ['case', ['boolean', ['get', 'isApproved'], false], 'pin-sg-', 'pin-'],
+                ['to-string', ['get', 'cat']],
               ],
-              'circle-stroke-color': [
-                'case',
-                ['boolean', ['get', 'isApproved'], false],
-                '#f59e0b',
-                '#ffffff',
-              ],
+              'icon-size': buildSelectedIconSize(selectedOrgnrRef.current),
+              'icon-allow-overlap': true,
+              'icon-ignore-placement': true,
+              'symbol-sort-key': ['get', 'labelPriority'],
             },
           },
           beforeId
@@ -356,7 +360,7 @@ export function MapView({
               'text-font': ['Noto Sans Regular'],
               'text-size': ['interpolate', ['linear'], ['zoom'], 13, 10.5, 16, 12],
               'text-variable-anchor': ['top', 'bottom', 'left', 'right'],
-              'text-radial-offset': 0.85,
+              'text-radial-offset': 1.25,
               'text-max-width': 11,
               'text-allow-overlap': false,
               'text-ignore-placement': false,
@@ -436,8 +440,8 @@ export function MapView({
       const nearbyPoints = map.getLayer(UNCLUSTERED_LAYER_ID)
         ? map.queryRenderedFeatures(
             [
-              [event.point.x - 6, event.point.y - 6],
-              [event.point.x + 6, event.point.y + 6],
+              [event.point.x - 10, event.point.y - 10],
+              [event.point.x + 10, event.point.y + 10],
             ],
             { layers: [UNCLUSTERED_LAYER_ID] }
           )
@@ -503,8 +507,8 @@ export function MapView({
       let pointHits = map.getLayer(UNCLUSTERED_LAYER_ID)
         ? map.queryRenderedFeatures(
             [
-              [event.point.x - 6, event.point.y - 6],
-              [event.point.x + 6, event.point.y + 6],
+              [event.point.x - 10, event.point.y - 10],
+              [event.point.x + 10, event.point.y + 10],
             ],
             { layers: [UNCLUSTERED_LAYER_ID] }
           )
@@ -559,6 +563,7 @@ export function MapView({
     map.on('mouseleave', UNCLUSTERED_LABEL_LAYER_ID, handlePointLeave);
 
     return () => {
+      unmounted = true;
       map.off('load', handleLoad);
       map.off('movestart', handleMoveStart);
       map.off('moveend', handleMoveEnd);
@@ -697,10 +702,10 @@ export function MapView({
       map.setFilter(SELECTED_RING_LAYER_ID, buildSelectedFilter(selectedOrgnr));
     }
     if (map.getLayer(UNCLUSTERED_LAYER_ID)) {
-      map.setPaintProperty(
+      map.setLayoutProperty(
         UNCLUSTERED_LAYER_ID,
-        'circle-radius',
-        buildSelectedRadius(selectedOrgnr)
+        'icon-size',
+        buildSelectedIconSize(selectedOrgnr)
       );
     }
   }, [selectedOrgnr]);
@@ -770,11 +775,7 @@ export function MapView({
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-600">
             <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
-              <span
-                className="inline-block h-2 w-2 shrink-0 rounded-full"
-                style={{ backgroundColor: hoverCategory.color }}
-                aria-hidden="true"
-              />
+              <CategoryBadge cat={hoverState.cat} size="xs" />
               {hoverCategory.label[lang]}
             </span>
             {hoverState.emp > 0 && (

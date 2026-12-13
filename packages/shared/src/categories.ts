@@ -19,6 +19,7 @@ export interface CategoryMeta {
     en: string;
   };
   color: string;
+  iconColor: '#ffffff' | '#0f172a';
 }
 
 export const CATEGORIES: readonly CategoryMeta[] = [
@@ -27,54 +28,63 @@ export const CATEGORIES: readonly CategoryMeta[] = [
     key: 'building',
     label: { no: 'Bygg & Totalentreprenør', en: 'General & Building' },
     color: '#2563eb',
+    iconColor: '#ffffff',
   },
   {
     id: 1,
     key: 'civil',
     label: { no: 'Anlegg & Vei', en: 'Civil & Infrastructure' },
     color: '#7c3aed',
+    iconColor: '#ffffff',
   },
   {
     id: 2,
     key: 'excavation',
     label: { no: 'Graving & Grunnarbeid', en: 'Excavation & Groundworks' },
-    color: '#b45309',
+    color: '#78350f',
+    iconColor: '#ffffff',
   },
   {
     id: 3,
     key: 'electrical',
     label: { no: 'Elektro', en: 'Electrical' },
-    color: '#eab308',
+    color: '#facc15',
+    iconColor: '#0f172a',
   },
   {
     id: 4,
     key: 'plumbing',
     label: { no: 'VVS, Rør & Ventilasjon', en: 'Plumbing & HVAC' },
     color: '#0891b2',
+    iconColor: '#ffffff',
   },
   {
     id: 5,
     key: 'carpentry',
     label: { no: 'Tømrer & Snekker', en: 'Carpentry & Joinery' },
     color: '#059669',
+    iconColor: '#ffffff',
   },
   {
     id: 6,
     key: 'painting',
     label: { no: 'Maling, Gulv & Overflate', en: 'Painting & Flooring' },
-    color: '#db2777',
+    color: '#c026d3',
+    iconColor: '#ffffff',
   },
   {
     id: 7,
     key: 'roofing',
     label: { no: 'Tak & Blikkenslager', en: 'Roofing & Sheet Metal' },
     color: '#dc2626',
+    iconColor: '#ffffff',
   },
   {
     id: 8,
     key: 'masonry',
     label: { no: 'Mur, Betong & Spesial', en: 'Masonry, Concrete & Other' },
-    color: '#475569',
+    color: '#334155',
+    iconColor: '#ffffff',
   },
 ] as const;
 

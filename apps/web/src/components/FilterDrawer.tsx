@@ -7,6 +7,7 @@ import type {
   MinTiltaksklasse,
 } from '../types/contracts.ts';
 import { getMessages } from '../i18n/index.ts';
+import { CategoryBadge } from './CategoryIcon.tsx';
 
 const SIZE_OPTIONS: readonly CompanySizeFilter[] = [
   'all',
@@ -168,11 +169,7 @@ export function FilterDrawer({
                     }`}
                   >
                     <span className="flex min-w-0 items-center gap-2">
-                      <span
-                        className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/10"
-                        style={{ backgroundColor: cat.color }}
-                        aria-hidden="true"
-                      />
+                      <CategoryBadge cat={cat.id} size="sm" />
                       <span className="truncate">{cat.label[lang]}</span>
                     </span>
 
@@ -238,11 +235,8 @@ export function FilterDrawer({
               </span>
             </button>
 
-            <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-500">
-              <span
-                className="inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-blue-600 ring-2 ring-amber-500"
-                aria-hidden="true"
-              />
+            <p className="mt-1.5 flex items-center gap-2 text-[11px] text-slate-500">
+              <CategoryBadge cat={0} size="xs" isApproved />
               <span>{t.filters.goldRingHint}</span>
             </p>
 

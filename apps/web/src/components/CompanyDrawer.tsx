@@ -17,6 +17,7 @@ import { CATEGORY_BY_ID } from '@norsk-entreprenor-kart/shared';
 import type { BrregAddress, BrregDetail, CompanyDrawerProps } from '../types/contracts.ts';
 import { getMessages } from '../i18n/index.ts';
 import { fetchBrregDetail, normalizeWebsiteUrl } from '../services/brreg.ts';
+import { CategoryBadge } from './CategoryIcon.tsx';
 
 function formatAddress(addr?: BrregAddress): string | null {
   if (!addr) return null;
@@ -158,12 +159,8 @@ export function CompanyDrawer({
           <div className="min-w-0 flex-1">
             <div className="mb-2 flex flex-wrap items-center gap-1.5">
               {catMeta && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-700">
-                  <span
-                    className="h-2 w-2 shrink-0 rounded-full"
-                    style={{ backgroundColor: catMeta.color }}
-                    aria-hidden="true"
-                  />
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-700">
+                  <CategoryBadge cat={contractor.cat} size="xs" />
                   <span>{catMeta.label[lang]}</span>
                 </span>
               )}

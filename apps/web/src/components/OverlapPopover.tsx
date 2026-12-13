@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Award, MapPin, Users, X } from 'lucide-react';
 import { CATEGORY_BY_ID } from '@norsk-entreprenor-kart/shared';
 import type { OverlapPopoverProps } from '../types/contracts.ts';
+import { CategoryBadge } from './CategoryIcon.tsx';
 
 const VIEWPORT_MARGIN = 12;
 const PIN_OFFSET = 14;
@@ -156,11 +157,9 @@ export function OverlapPopover({
                 }}
                 className="flex w-full items-start gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-slate-50 focus-visible:bg-blue-50/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600"
               >
-                <span
-                  aria-hidden="true"
-                  className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/10"
-                  style={{ backgroundColor: category.color }}
-                />
+                <span className="mt-0.5 shrink-0">
+                  <CategoryBadge cat={contractor.cat} size="sm" isApproved={contractor.isApproved} />
+                </span>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-medium text-slate-900">
                     {contractor.name}
