@@ -104,6 +104,19 @@ describe('Geonorge Atom feed & geocoding', () => {
       url: 'https://example.no/0000_Norge_4326_CSV.zip',
       crs: 'EPSG:4326',
     });
+
+    const xmlWith4258 = `<?xml version="1.0" encoding="utf-8"?>
+      <feed xmlns="http://www.w3.org/2005/Atom">
+        <entry>
+          <title>Hele landet - EPSG:4258 CSV</title>
+          <link rel="enclosure" href="https://example.no/0000_Norge_4258_CSV.zip" />
+        </entry>
+      </feed>`;
+
+    expect(parseAtomFeedForNationalCsvZip(xmlWith4258)).toEqual({
+      url: 'https://example.no/0000_Norge_4258_CSV.zip',
+      crs: 'EPSG:4326',
+    });
   });
 
   it('converts EPSG:25833 UTM33N coordinates to WGS84 and validates Norway bbox', () => {

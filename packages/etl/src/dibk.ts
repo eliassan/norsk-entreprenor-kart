@@ -60,10 +60,14 @@ interface RawCodeOrLabel {
   beskrivelse?: string;
   description?: string;
   status?: string;
+  approved?: boolean | null;
+  approval_period_to?: string | null;
 }
 
 export interface RawDibkApprovalArea {
   funksjon?: string | RawCodeOrLabel | null;
+  function?: string | RawCodeOrLabel | null;
+  function_xml?: string | null;
   fagomraade?: string | RawCodeOrLabel | null;
   fagområde?: string | RawCodeOrLabel | null;
   omraade?: string | RawCodeOrLabel | null;
@@ -71,12 +75,14 @@ export interface RawDibkApprovalArea {
   arbeidsomraade?: string | RawCodeOrLabel | null;
   arbeidsområde?: string | RawCodeOrLabel | null;
   subjectArea?: string | RawCodeOrLabel | null;
+  subject_area?: string | RawCodeOrLabel | null;
   beskrivelse?: string | null;
   navn?: string | null;
   name?: string | null;
   tiltaksklasse?: number | string | RawCodeOrLabel | null;
   klasse?: number | string | RawCodeOrLabel | null;
   class?: number | string | RawCodeOrLabel | null;
+  grade?: number | string | RawCodeOrLabel | null;
   godkjenningsstatus?: string | RawCodeOrLabel | boolean | null;
   status?: string | RawCodeOrLabel | boolean | null;
   gyldigTil?: string | null;
@@ -86,6 +92,7 @@ export interface RawDibkApprovalArea {
 
 export interface RawDibkEnterprise {
   organisasjonsnummer?: string | number | null;
+  organizational_number?: string | number | null;
   orgnr?: string | number | null;
   enterpriseNumber?: string | number | null;
   godkjenningsstatus?: string | RawCodeOrLabel | boolean | null;
@@ -98,6 +105,7 @@ export interface RawDibkEnterprise {
   utlopsdato?: string | null;
   tiltaksklasse?: number | string | null;
   maxTiltaksklasse?: number | string | null;
+  valid_approval_areas?: RawDibkApprovalArea[] | null;
   godkjenningsomraader?: RawDibkApprovalArea[] | null;
   godkjenningsområder?: RawDibkApprovalArea[] | null;
   approvalAreas?: RawDibkApprovalArea[] | null;
@@ -180,6 +188,9 @@ function evaluateStatusField(rawStatus: unknown): 'active' | 'inactive' | 'unkno
     candidates.push(rawStatus);
   } else if (typeof rawStatus === 'object') {
     const obj = rawStatus as RawCodeOrLabel;
+    if (typeof obj.approved === 'boolean') {
+      return obj.approved ? 'active' : 'inactive';
+    }
     for (const v of [obj.kode, obj.code, obj.status, obj.navn, obj.beskrivelse, obj.description]) {
       if (typeof v === 'string' && v.trim()) {
         candidates.push(v);
@@ -200,7 +211,17 @@ export function isDibkApprovalActive(
   enterprise: RawDibkEnterprise,
   nowMs: number = Date.now()
 ): boolean {
-  if (!isFutureOrToday(enterprise.gyldigTil ?? enterprise.validTo ?? enterprise.utlopsdato, nowMs)) {
+  const statusObj =
+    enterprise.status && typeof enterprise.status === 'object'
+      ? (enterprise.status as RawCodeOrLabel)
+      : null;
+  const expiryDate =
+    enterprise.gyldigTil ??
+    enterprise.validTo ??
+    enterprise.utlopsdato ??
+    statusObj?.approval_period_to;
+
+  if (!isFutureOrToday(expiryDate, nowMs)) {
     return false;
   }
 
@@ -249,7 +270,11 @@ function parseTiltaksklasse(raw: unknown): (1 | 2 | 3) | null {
 }
 
 function extractEnterpriseOrgnr(enterprise: RawDibkEnterprise): string | null {
-  const raw = enterprise.organisasjonsnummer ?? enterprise.orgnr ?? enterprise.enterpriseNumber;
+  const raw =
+    enterprise.organisasjonsnummer ??
+    enterprise.organizational_number ??
+    enterprise.orgnr ??
+    enterprise.enterpriseNumber;
   if (raw == null) return null;
   const digits = String(raw).replace(/\s+/g, '');
   return /^\d{9}$/.test(digits) ? digits : null;
@@ -257,6 +282,7 @@ function extractEnterpriseOrgnr(enterprise: RawDibkEnterprise): string | null {
 
 function getRawAreas(enterprise: RawDibkEnterprise): RawDibkApprovalArea[] {
   const list =
+    enterprise.valid_approval_areas ??
     enterprise.godkjenningsomraader ??
     enterprise.godkjenningsområder ??
     enterprise.approvalAreas ??
@@ -300,8 +326,9 @@ export function extractSgSummary(
       continue;
     }
 
-    const fnCode = normalizeFunctionCode(area.funksjon);
+    const fnCode = normalizeFunctionCode(area.function_xml ?? area.function ?? area.funksjon);
     const subject =
+      extractText(area.subject_area) ??
       extractText(area.fagomraade) ??
       extractText(area.fagområde) ??
       extractText(area.omraade) ??
@@ -313,7 +340,8 @@ export function extractSgSummary(
       extractText(area.navn) ??
       extractText(area.name);
 
-    const tk = parseTiltaksklasse(area.tiltaksklasse ?? area.klasse ?? area.class) ?? 1;
+    const tk =
+      parseTiltaksklasse(area.grade ?? area.tiltaksklasse ?? area.klasse ?? area.class) ?? 1;
     if (tk > maxClass) {
       maxClass = tk;
     }

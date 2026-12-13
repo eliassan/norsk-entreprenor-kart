@@ -185,4 +185,58 @@ describe('DiBK Sentral godkjenning client', () => {
     expect(approvals.size).toBe(3);
     expect(sleeps).toEqual([5000]);
   });
+
+  it('parses live DiBK v2 snake_case payload (organizational_number, status.approved, valid_approval_areas)', () => {
+    const liveSample: RawDibkEnterprise = {
+      organizational_number: '811600792',
+      status: {
+        approved: true,
+        approval_period_to: '2028-11-11',
+      },
+      valid_approval_areas: [
+        {
+          function: 'Utførende',
+          subject_area: 'Installasjon av brannalarmanlegg',
+          function_xml: 'UTF',
+          grade: '3',
+        },
+        {
+          function: 'Prosjekterende',
+          subject_area: 'Brannalarmanlegg',
+          function_xml: 'PRO',
+          grade: '2',
+        },
+        {
+          function: 'Ansvarlig søker',
+          subject_area: '(for alle typer tiltak)',
+          function_xml: 'SOK',
+          grade: '1',
+        },
+      ],
+    };
+
+    const res = extractSgSummary(liveSample, Date.parse('2026-12-13T00:00:00Z'));
+    expect(res).not.toBeNull();
+    expect(res!.orgnr).toBe('811600792');
+    expect(res!.summary.maxClass).toBe(3);
+    expect(res!.summary.areas).toEqual([
+      'UTF: Installasjon av brannalarmanlegg (tk 3)',
+      'PRO: Brannalarmanlegg (tk 2)',
+      'SØK: (for alle typer tiltak) (tk 1)',
+    ]);
+
+    const expiredLive: RawDibkEnterprise = {
+      ...liveSample,
+      organizational_number: '811600793',
+      status: { approved: true, approval_period_to: '2024-01-01' },
+    };
+    expect(extractSgSummary(expiredLive, Date.parse('2026-12-13T00:00:00Z'))).toBeNull();
+
+    const unapprovedLive: RawDibkEnterprise = {
+      ...liveSample,
+      organizational_number: '811600794',
+      status: { approved: false, approval_period_to: '2028-11-11' },
+    };
+    expect(extractSgSummary(unapprovedLive, Date.parse('2026-12-13T00:00:00Z'))).toBeNull();
+  });
 });

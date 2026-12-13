@@ -312,7 +312,8 @@ export function parseAtomFeedForNationalCsvZip(xml: string): {
       if (!isNational) continue;
 
       const is4326 = lowerAll.includes('4326') || lowerAll.includes('wgs84');
-      const crs: SupportedCrs = is4326 ? 'EPSG:4326' : 'EPSG:25833';
+      const isGeographic = is4326 || lowerAll.includes('4258');
+      const crs: SupportedCrs = isGeographic ? 'EPSG:4326' : 'EPSG:25833';
       let score = 0;
       if (rel === 'enclosure') score += 10;
       if (lowerAll.includes('hele landet') || lowerAll.includes('_0000_')) score += 10;
