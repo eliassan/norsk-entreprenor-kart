@@ -1,0 +1,173 @@
+import type { CategoryId, ContractorRecord, ContractorsDataset } from '@norsk-entreprenor-kart/shared';
+
+export type Language = 'no' | 'en';
+
+export interface MapViewport {
+  lat: number;
+  lng: number;
+  z: number;
+}
+
+export interface UrlState {
+  lat: number;
+  lng: number;
+  z: number;
+  categories: CategoryId[];
+  sgOnly: boolean;
+  org: string | null;
+}
+
+export const DEFAULT_VIEWPORT: MapViewport = {
+  lat: 63.5,
+  lng: 10.75,
+  z: 4.5,
+};
+
+export interface LocalSearchHit {
+  index: number;
+  orgnr: string;
+  name: string;
+  poststed: string;
+  cat: CategoryId;
+  lat: number;
+  lon: number;
+  isApproved: boolean;
+}
+
+export interface PlaceSearchResult {
+  id: string;
+  kind: 'place' | 'address';
+  label: string;
+  subtitle: string;
+  lat: number;
+  lon: number;
+  zoom: number;
+}
+
+export interface BrregAddress {
+  adresse?: string[];
+  postnummer?: string;
+  poststed?: string;
+  kommune?: string;
+  land?: string;
+}
+
+export interface BrregDetail {
+  orgnr: string;
+  navn: string;
+  organisasjonsform?: { kode: string; beskrivelse: string };
+  hjemmeside?: string;
+  antallAnsatte?: number;
+  registrertIMvaregisteret?: boolean;
+  stiftelsesdato?: string;
+  registreringsdatoEnhetsregisteret?: string;
+  forretningsadresse?: BrregAddress;
+  beliggenhetsadresse?: BrregAddress;
+  postadresse?: BrregAddress;
+  naeringskode1?: { kode: string; beskrivelse: string };
+  naeringskode2?: { kode: string; beskrivelse: string };
+  overordnetEnhet?: string;
+  fetchedLive: boolean;
+  error?: string;
+}
+
+export type WorkerRequest =
+  | { type: 'INIT'; dataset: ContractorsDataset }
+  | { type: 'SET_FILTER'; categories: CategoryId[] | null; sgOnly: boolean }
+  | {
+      type: 'GET_CLUSTERS';
+      requestId: number;
+      bbox: [number, number, number, number];
+      zoom: number;
+    }
+  | { type: 'GET_EXPANSION_ZOOM'; requestId: number; clusterId: number }
+  | { type: 'GET_LEAVES'; requestId: number; clusterId: number; limit?: number }
+  | { type: 'SEARCH'; requestId: number; query: string; limit?: number };
+
+export interface ClusterFeatureProperties {
+  cluster: true;
+  cluster_id: number;
+  point_count: number;
+  point_count_abbreviated: string | number;
+}
+
+export interface PointFeatureProperties {
+  cluster: false;
+  index: number;
+  orgnr: string;
+  cat: CategoryId;
+  isApproved: boolean;
+}
+
+export interface MapClusterFeature {
+  type: 'Feature';
+  id?: string | number;
+  geometry: {
+    type: 'Point';
+    coordinates: [number, number];
+  };
+  properties: ClusterFeatureProperties | PointFeatureProperties;
+}
+
+export type WorkerResponse =
+  | { type: 'READY'; totalCount: number; filteredCount: number }
+  | { type: 'FILTERED'; filteredCount: number }
+  | { type: 'CLUSTERS'; requestId: number; features: MapClusterFeature[] }
+  | { type: 'EXPANSION_ZOOM'; requestId: number; clusterId: number; zoom: number }
+  | { type: 'LEAVES'; requestId: number; clusterId: number; leaves: ContractorRecord[] }
+  | { type: 'SEARCH_RESULTS'; requestId: number; hits: LocalSearchHit[] };
+
+export interface MapViewProps {
+  worker: Worker | null;
+  datasetReady: boolean;
+  viewport: MapViewport;
+  flyToTarget: { lat: number; lng: number; zoom: number; seq: number } | null;
+  categories: CategoryId[];
+  sgOnly: boolean;
+  selectedOrgnr: string | null;
+  lang: Language;
+  onViewportChange: (vp: MapViewport) => void;
+  onSelectContractor: (contractor: ContractorRecord) => void;
+  onFilteredCountChange?: (count: number) => void;
+}
+
+export interface OverlapPopoverProps {
+  contractors: ContractorRecord[];
+  position: { x: number; y: number };
+  lang: Language;
+  onSelect: (contractor: ContractorRecord) => void;
+  onClose: () => void;
+}
+
+export interface SearchFilterBarProps {
+  lang: Language;
+  categories: CategoryId[];
+  sgOnly: boolean;
+  filteredCount: number;
+  totalCount: number;
+  onToggleCategory: (cat: CategoryId) => void;
+  onClearCategories: () => void;
+  onToggleSgOnly: () => void;
+  onLocalSearch: (query: string) => Promise<LocalSearchHit[]>;
+  onSelectPlace: (place: PlaceSearchResult) => void;
+  onSelectLocalHit: (hit: LocalSearchHit) => void;
+  onLocateMe: (coords: { lat: number; lng: number }) => void;
+}
+
+export interface CompanyDrawerProps {
+  contractor: ContractorRecord | null;
+  lang: Language;
+  isShortlisted: boolean;
+  onToggleShortlist: (orgnr: string) => void;
+  onClose: () => void;
+}
+
+export interface ShortlistDrawerProps {
+  open: boolean;
+  lang: Language;
+  contractors: ContractorRecord[];
+  onSelect: (contractor: ContractorRecord) => void;
+  onRemove: (orgnr: string) => void;
+  onClearAll: () => void;
+  onClose: () => void;
+}

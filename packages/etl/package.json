@@ -1,0 +1,22 @@
+{
+  "name": "@norsk-entreprenor-kart/etl",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "etl": "tsx src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@norsk-entreprenor-kart/shared": "*",
+    "proj4": "^2.15.0",
+    "stream-json": "^1.9.1",
+    "yauzl": "^3.2.0"
+  },
+  "devDependencies": {
+    "@types/proj4": "^2.5.6",
+    "@types/yauzl": "^2.10.3",
+    "tsx": "^4.19.2"
+  }
+}

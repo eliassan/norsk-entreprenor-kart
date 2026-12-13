@@ -1,0 +1,21 @@
+{
+  "name": "norsk-entreprenor-kart",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=@norsk-entreprenor-kart/web",
+    "build": "npm run build --workspace=@norsk-entreprenor-kart/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "etl": "npm run etl --workspace=@norsk-entreprenor-kart/etl"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.5"
+  }
+}

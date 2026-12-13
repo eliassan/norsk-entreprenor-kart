@@ -1,0 +1,680 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-13T03:00:00.000Z",
+  "count": 50,
+  "poststeder": [
+    "OSLO",
+    "BERGEN",
+    "TRONDHEIM",
+    "STAVANGER",
+    "TROMSØ",
+    "VOSS",
+    "GOL",
+    "ALTA",
+    "MOLDE",
+    "LILLEHAMMER",
+    "DRAMMEN"
+  ],
+  "orgnr": [
+    "913757463",
+    "917103801",
+    "938333572",
+    "914541095",
+    "985741428",
+    "971001001",
+    "971001002",
+    "971001003",
+    "971001004",
+    "971001005",
+    "971001006",
+    "971001007",
+    "971001008",
+    "971001009",
+    "972002001",
+    "972002002",
+    "972002003",
+    "972002004",
+    "972002005",
+    "972002006",
+    "972002007",
+    "972002008",
+    "973003001",
+    "973003002",
+    "973003003",
+    "973003004",
+    "973003005",
+    "973003006",
+    "973003007",
+    "974004001",
+    "974004002",
+    "974004003",
+    "974004004",
+    "974004005",
+    "974004006",
+    "974004007",
+    "975005001",
+    "975005002",
+    "975005003",
+    "975005004",
+    "975005005",
+    "976006001",
+    "976006002",
+    "976006003",
+    "976006004",
+    "976006005",
+    "976006006",
+    "976006007",
+    "976006008",
+    "976006009"
+  ],
+  "parentOrgnr": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    "881001001",
+    null,
+    null,
+    null,
+    "881001005",
+    null,
+    null,
+    null,
+    null,
+    "913757463",
+    null,
+    null,
+    "914541095",
+    null,
+    null,
+    null,
+    null,
+    "917103801",
+    null,
+    null,
+    null,
+    "985741428",
+    null,
+    null,
+    "938333572",
+    null,
+    null,
+    null,
+    null,
+    "884004005",
+    null,
+    null,
+    "914541095",
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    "886006007",
+    null,
+    null
+  ],
+  "name": [
+    "Skanska Norge AS",
+    "Veidekke Entreprenør AS",
+    "AF Gruppen Norge AS",
+    "Bravida Norge AS",
+    "Caverion Norge AS",
+    "Oslo Grunn & Betong Avd Sentrum",
+    "Nordisk Taktekking AS",
+    "Bjerke Malerverksted ENK",
+    "Akershus Tømmermester AS",
+    "Sentrum Rør & Klima Avd Oslo",
+    "Frogner Elektroservice ENK",
+    "Alna Anleggsmaskiner AS",
+    "Østensjø Mur & Flis AS",
+    "Sagene Byggfornyelse AS",
+    "Skanska Norge AS Avd Bergen",
+    "Vestland Graving & Masseforflytning AS",
+    "Fana Tømrer & Snekkerverksted AS",
+    "Bravida Norge AS Avd Bergen",
+    "Bergenhus Tak & Blikk AS",
+    "Sandviken Malermester ENK",
+    "Laksevåg Betongsaging AS",
+    "Åsane Vei & Anlegg AS",
+    "Veidekke Entreprenør AS Avd Midt-Norge",
+    "Nidelva Elektro AS",
+    "Trønder VVS & Varme AS",
+    "Heimdal Grunnarbeid AS",
+    "Caverion Norge AS Avd Trondheim",
+    "Byåsen Bygg & Tømrer ENK",
+    "Ranheim Taktekking & Membran AS",
+    "AF Gruppen Norge AS Avd Rogaland",
+    "Jæren Anlegg & Transport AS",
+    "Madla Rørleggerbedrift AS",
+    "Hundvåg Elektroinstallasjon AS",
+    "Stavanger Fasadepuss & Mur AS",
+    "Hinna Industrigulv Avd Vest",
+    "Sola Snekkeri ENK",
+    "Ishavsbyen Bygg & Entreprenør AS",
+    "Bravida Norge AS Avd Tromsø",
+    "Tromsdalen Graving & Snørydding AS",
+    "Kvaløya Tømrerlag ENK",
+    "Nordlys Blikkenslagerverksted AS",
+    "Voss Fjellbygg AS",
+    "Vang Byggetjenester ENK",
+    "Hallingdal Graving & Anlegg AS",
+    "Gol Elektro & Automasjon AS",
+    "Finnmark Anlegg & Maskin AS",
+    "Alta Rør & Sanitær ENK",
+    "Romsdal Entreprenør Avd Molde",
+    "Mjøsa Malerservice AS",
+    "Drammensfjorden Tak & Fasade AS"
+  ],
+  "latE5": [
+    5991387,
+    5991387,
+    5991387,
+    5991387,
+    5992214,
+    5990840,
+    5993105,
+    5994210,
+    5991950,
+    5990450,
+    5992010,
+    5993190,
+    5988740,
+    5993650,
+    6039126,
+    6036810,
+    6027450,
+    6038420,
+    6039890,
+    6040510,
+    6038120,
+    6046190,
+    6343051,
+    6342180,
+    6341490,
+    6335240,
+    6343720,
+    6340910,
+    6342940,
+    5896998,
+    5893140,
+    5895820,
+    5899410,
+    5897210,
+    5891850,
+    5889420,
+    6964920,
+    6965810,
+    6963940,
+    6967120,
+    6964110,
+    6062890,
+    6063410,
+    6070110,
+    6069820,
+    6996890,
+    6997420,
+    6273750,
+    6111530,
+    5974410
+  ],
+  "lonE5": [
+    1075225,
+    1075225,
+    1075225,
+    1075225,
+    1079640,
+    1076890,
+    1074120,
+    1081540,
+    1073810,
+    1074920,
+    1070450,
+    1083910,
+    1082450,
+    1075920,
+    532205,
+    534180,
+    535910,
+    533490,
+    531940,
+    532880,
+    529410,
+    532650,
+    1039505,
+    1041290,
+    1038410,
+    1035920,
+    1042150,
+    1036140,
+    1052810,
+    573311,
+    571920,
+    568410,
+    574890,
+    572140,
+    573950,
+    564120,
+    1895532,
+    1896410,
+    1899120,
+    1889410,
+    1894210,
+    641180,
+    642590,
+    894980,
+    895640,
+    2327160,
+    2326190,
+    715910,
+    1046620,
+    1020450
+  ],
+  "cat": [
+    0,
+    1,
+    0,
+    4,
+    3,
+    2,
+    7,
+    6,
+    5,
+    4,
+    3,
+    1,
+    8,
+    0,
+    0,
+    2,
+    5,
+    3,
+    7,
+    6,
+    8,
+    1,
+    0,
+    3,
+    4,
+    2,
+    4,
+    5,
+    7,
+    1,
+    2,
+    4,
+    3,
+    8,
+    6,
+    5,
+    0,
+    3,
+    2,
+    5,
+    7,
+    0,
+    5,
+    2,
+    3,
+    1,
+    4,
+    8,
+    6,
+    7
+  ],
+  "flags": [
+    11,
+    11,
+    11,
+    11,
+    3,
+    7,
+    3,
+    2,
+    3,
+    7,
+    2,
+    3,
+    2,
+    3,
+    7,
+    3,
+    2,
+    7,
+    3,
+    2,
+    3,
+    3,
+    7,
+    3,
+    3,
+    2,
+    7,
+    2,
+    3,
+    7,
+    3,
+    3,
+    2,
+    3,
+    7,
+    2,
+    3,
+    7,
+    2,
+    2,
+    3,
+    3,
+    2,
+    3,
+    3,
+    3,
+    2,
+    7,
+    2,
+    3
+  ],
+  "emp": [
+    1850,
+    2400,
+    1200,
+    3100,
+    2200,
+    18,
+    24,
+    0,
+    14,
+    32,
+    0,
+    45,
+    9,
+    11,
+    240,
+    16,
+    7,
+    185,
+    19,
+    0,
+    22,
+    38,
+    310,
+    28,
+    17,
+    12,
+    140,
+    0,
+    15,
+    275,
+    41,
+    19,
+    8,
+    21,
+    14,
+    0,
+    34,
+    95,
+    11,
+    0,
+    13,
+    22,
+    0,
+    16,
+    9,
+    48,
+    0,
+    27,
+    6,
+    18
+  ],
+  "poststedIdx": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    4,
+    4,
+    4,
+    4,
+    4,
+    5,
+    5,
+    6,
+    6,
+    7,
+    7,
+    8,
+    9,
+    10
+  ],
+  "sgSummary": {
+    "913757463": {
+      "maxClass": 3,
+      "areas": [
+        "UTF: Overordnet ansvar for utførelse i bygningstekniske konstruksjoner (tk 3)",
+        "PRO: Konstruksjonssikkerhet (tk 3)",
+        "UTF: Grunnarbeid og landskapsutforming (tk 3)"
+      ]
+    },
+    "917103801": {
+      "maxClass": 3,
+      "areas": [
+        "UTF: Veg-, bane- og anleggskonstruksjoner (tk 3)",
+        "UTF: Betongarbeid (tk 3)",
+        "PRO: Geoteknikk (tk 2)"
+      ]
+    },
+    "938333572": {
+      "maxClass": 3,
+      "areas": [
+        "UTF: Overordnet ansvar for utførelse (tk 3)",
+        "PRO: Bygningsfysikk (tk 3)"
+      ]
+    },
+    "914541095": {
+      "maxClass": 3,
+      "areas": [
+        "UTF: Sanitærinstallasjoner (tk 3)",
+        "UTF: Varme- og kuldeinstallasjoner (tk 3)",
+        "PRO: Ventilasjon og klimainstallasjoner (tk 3)"
+      ]
+    },
+    "985741428": {
+      "maxClass": 3,
+      "areas": [
+        "PRO: Ventilasjon og klimainstallasjoner (tk 3)",
+        "UTF: Brannalarmanlegg (tk 3)"
+      ]
+    },
+    "881001001": {
+      "maxClass": 2,
+      "areas": [
+        "UTF: Grunnarbeid og landskapsutforming (tk 2)",
+        "UTF: Betongarbeid (tk 2)"
+      ]
+    },
+    "971001002": {
+      "maxClass": 2,
+      "areas": [
+        "UTF: Taktekking og membranarbeid (tk 2)"
+      ]
+    },
+    "971001004": {
+      "maxClass": 2,
+      "areas": [
+        "UTF: Tømrerarbeid og montering av trekonstruksjoner (tk 2)",
+        "PRO: Tømrerarbeid (tk 1)"
+      ]
+    },
+    "881001005": {
+      "maxClass": 2,
+      "areas": [
+        "UTF: Sanitærinstallasjoner (tk 2)",
+        "UTF: Ventilasjon (tk 2)"
+      ]
+    },
+    "971001007": {
+      "maxClass": 2,
+      "areas": [
+        "UTF: Veg-, bane- og anleggskonstruksjoner (tk 2)"
+      ]
+    },
+    "971001009": {
+      "maxClass": 1,
+      "areas": [
+        "UTF: Tømrerarbeid og montering av trekonstruksjoner (tk 1)"
+      ]
+    },
+    "972002002": {
+      "maxClass": 2,
+      "areas": [
+        "UTF: Grunnarbeid og landskapsutforming (tk 2)"
+      ]
+    },
+    "972002005": {
+      "maxClass": 2,
+      "areas": [
+        "UTF: Taktekking og blikkenslagerarbeid (tk 2)"
+      ]
+    },
+    "972002007": {
+      "maxClass": 2,
+      "areas": [
+        "UTF: Betongarbeid og murarbeid (tk 2)"
+      ]
+    },
+    "972002008": {
+      "maxClass": 3,
+      "areas": [
+        "UTF: Veg-, bane- og anleggskonstruksjoner (tk 3)"
+      ]
+    },
+    "973003002": {
+      "maxClass": 2,
+      "areas": [
+        "UTF: Installasjoner for brannalarm og nødlys (tk 2)"
+      ]
+    },
+    "973003003": {
+      "maxClass": 2,
+      "areas": [
+        "UTF: Sanitær- og varmeinstallasjoner (tk 2)"
+      ]
+    },
+    "973003007": {
+      "maxClass": 2,
+      "areas": [
+        "UTF: Taktekking (tk 2)"
+      ]
+    },
+    "974004002": {
+      "maxClass": 2,
+      "areas": [
+        "UTF: Veg-, bane- og anleggskonstruksjoner (tk 2)"
+      ]
+    },
+    "974004003": {
+      "maxClass": 2,
+      "areas": [
+        "UTF: Sanitærinstallasjoner (tk 2)"
+      ]
+    },
+    "974004005": {
+      "maxClass": 2,
+      "areas": [
+        "UTF: Murarbeid (tk 2)"
+      ]
+    },
+    "884004005": {
+      "maxClass": 1,
+      "areas": [
+        "UTF: Gulvlegging og overflatebehandling (tk 1)"
+      ]
+    },
+    "975005001": {
+      "maxClass": 2,
+      "areas": [
+        "UTF: Tømrerarbeid og montering av trekonstruksjoner (tk 2)",
+        "PRO: Bygningsfysikk (tk 1)"
+      ]
+    },
+    "975005005": {
+      "maxClass": 1,
+      "areas": [
+        "UTF: Taktekking og blikkenslagerarbeid (tk 1)"
+      ]
+    },
+    "976006001": {
+      "maxClass": 2,
+      "areas": [
+        "UTF: Tømrerarbeid og montering av trekonstruksjoner (tk 2)"
+      ]
+    },
+    "976006003": {
+      "maxClass": 2,
+      "areas": [
+        "UTF: Grunnarbeid og landskapsutforming (tk 2)"
+      ]
+    },
+    "976006004": {
+      "maxClass": 1,
+      "areas": [
+        "UTF: Brannalarmanlegg (tk 1)"
+      ]
+    },
+    "976006005": {
+      "maxClass": 3,
+      "areas": [
+        "UTF: Veg-, bane- og anleggskonstruksjoner (tk 3)"
+      ]
+    },
+    "886006007": {
+      "maxClass": 2,
+      "areas": [
+        "UTF: Betongarbeid (tk 2)"
+      ]
+    },
+    "976006009": {
+      "maxClass": 2,
+      "areas": [
+        "UTF: Taktekking (tk 2)"
+      ]
+    }
+  }
+}
