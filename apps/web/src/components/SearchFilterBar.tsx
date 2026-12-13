@@ -1,5 +1,521 @@
-import type { SearchFilterBarProps } from '../types/contracts.ts';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Award, LocateFixed, Loader2, MapPin, Navigation, Search, X } from 'lucide-react';
+import { CATEGORIES, CATEGORY_BY_ID } from '@norsk-entreprenor-kart/shared';
+import type {
+  LocalSearchHit,
+  PlaceSearchResult,
+  SearchFilterBarProps,
+} from '../types/contracts.ts';
+import { getMessages } from '../i18n/index.ts';
+import { searchGeonorge } from '../services/geonorge.ts';
 
-export function SearchFilterBar(_props: SearchFilterBarProps) {
-  return null;
+type DropdownItem =
+  | { type: 'contractor'; id: string; hit: LocalSearchHit }
+  | { type: 'place'; id: string; place: PlaceSearchResult };
+
+const SEARCH_DEBOUNCE_MS = 200;
+
+export function SearchFilterBar({
+  lang,
+  categories,
+  sgOnly,
+  filteredCount,
+  totalCount,
+  onToggleCategory,
+  onClearCategories,
+  onToggleSgOnly,
+  onLocalSearch,
+  onSelectPlace,
+  onSelectLocalHit,
+  onLocateMe,
+}: SearchFilterBarProps) {
+  const t = getMessages(lang);
+  const inputId = useId();
+  const listboxId = useId();
+  const contractorsGroupId = useId();
+  const placesGroupId = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const [query, setQuery] = useState('');
+  const [localHits, setLocalHits] = useState<LocalSearchHit[]>([]);
+  const [placeHits, setPlaceHits] = useState<PlaceSearchResult[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+
+  const [locating, setLocating] = useState(false);
+  const [geoError, setGeoError] = useState<string | null>(null);
+
+  const searchSeqRef = useRef(0);
+
+  const flatItems = useMemo<DropdownItem[]>(() => {
+    const items: DropdownItem[] = [];
+    for (const hit of localHits) {
+      items.push({ type: 'contractor', id: `${listboxId}-c-${hit.orgnr}`, hit });
+    }
+    for (const place of placeHits) {
+      items.push({ type: 'place', id: `${listboxId}-p-${place.id}`, place });
+    }
+    return items;
+  }, [localHits, placeHits, listboxId]);
+
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (trimmed.length < 2) {
+      searchSeqRef.current += 1;
+      setLocalHits([]);
+      setPlaceHits([]);
+      setIsSearching(false);
+      setHasSearched(false);
+      setActiveIndex(-1);
+      return;
+    }
+
+    const seq = ++searchSeqRef.current;
+    const controller = new AbortController();
+    setIsSearching(true);
+
+    const timer = setTimeout(async () => {
+      try {
+        const [localRes, geoRes] = await Promise.allSettled([
+          onLocalSearch(trimmed),
+          searchGeonorge(trimmed, controller.signal),
+        ]);
+
+        if (seq !== searchSeqRef.current || controller.signal.aborted) {
+          return;
+        }
+
+        const nextLocal = localRes.status === 'fulfilled' ? localRes.value : [];
+        const nextGeo = geoRes.status === 'fulfilled' ? geoRes.value : [];
+        setLocalHits(nextLocal);
+        setPlaceHits(nextGeo);
+        setHasSearched(true);
+        setActiveIndex(nextLocal.length + nextGeo.length > 0 ? 0 : -1);
+      } finally {
+        if (seq === searchSeqRef.current && !controller.signal.aborted) {
+          setIsSearching(false);
+        }
+      }
+    }, SEARCH_DEBOUNCE_MS);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query, onLocalSearch]);
+
+  useEffect(() => {
+    const handlePointerDown = (event: PointerEvent) => {
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
+  }, []);
+
+  const selectDropdownItem = (item: DropdownItem) => {
+    if (item.type === 'contractor') {
+      setQuery(item.hit.name);
+      setIsOpen(false);
+      setActiveIndex(-1);
+      onSelectLocalHit(item.hit);
+    } else {
+      setQuery(item.place.label);
+      setIsOpen(false);
+      setActiveIndex(-1);
+      onSelectPlace(item.place);
+    }
+  };
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Escape') {
+      if (isOpen) {
+        event.preventDefault();
+        setIsOpen(false);
+        setActiveIndex(-1);
+      }
+      return;
+    }
+
+    if (event.key === 'ArrowDown') {
+      if (flatItems.length === 0) return;
+      event.preventDefault();
+      if (!isOpen) {
+        setIsOpen(true);
+        setActiveIndex(0);
+        return;
+      }
+      setActiveIndex((prev) => (prev + 1) % flatItems.length);
+      return;
+    }
+
+    if (event.key === 'ArrowUp') {
+      if (flatItems.length === 0) return;
+      event.preventDefault();
+      if (!isOpen) {
+        setIsOpen(true);
+        setActiveIndex(flatItems.length - 1);
+        return;
+      }
+      setActiveIndex((prev) => (prev <= 0 ? flatItems.length - 1 : prev - 1));
+      return;
+    }
+
+    if (event.key === 'Enter' && isOpen && activeIndex >= 0 && activeIndex < flatItems.length) {
+      event.preventDefault();
+      selectDropdownItem(flatItems[activeIndex]);
+    }
+  };
+
+  const handleLocateMe = () => {
+    setGeoError(null);
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setGeoError(t.search.nearMeUnavailable);
+      return;
+    }
+
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocating(false);
+        onLocateMe({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+      },
+      (err) => {
+        setLocating(false);
+        if (err.code === err.PERMISSION_DENIED) {
+          setGeoError(t.search.nearMeDenied);
+        } else {
+          setGeoError(t.search.nearMeError);
+        }
+      },
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 60_000 }
+    );
+  };
+
+  const showDropdown = isOpen && query.trim().length >= 2;
+  const activeDescendantId =
+    showDropdown && activeIndex >= 0 && activeIndex < flatItems.length
+      ? flatItems[activeIndex].id
+      : undefined;
+
+  return (
+    <div
+      ref={rootRef}
+      className="flex w-full max-w-[calc(100vw-1.5rem)] flex-col gap-2 sm:w-[440px]"
+    >
+      {/* Search row + Near me button */}
+      <div className="relative flex items-center gap-1.5">
+        <div className="relative flex flex-1 items-center rounded-xl border border-slate-200/90 bg-white/95 shadow-lg shadow-slate-900/10 backdrop-blur-md focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20">
+          <Search
+            className="pointer-events-none ml-3 h-4 w-4 shrink-0 text-slate-400"
+            aria-hidden="true"
+          />
+          <label htmlFor={inputId} className="sr-only">
+            {t.search.inputLabel}
+          </label>
+          <input
+            ref={inputRef}
+            id={inputId}
+            type="text"
+            role="combobox"
+            aria-expanded={showDropdown}
+            aria-controls={listboxId}
+            aria-autocomplete="list"
+            aria-activedescendant={activeDescendantId}
+            aria-haspopup="listbox"
+            autoComplete="off"
+            spellCheck={false}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setIsOpen(true);
+            }}
+            onFocus={() => {
+              if (query.trim().length >= 2) {
+                setIsOpen(true);
+              }
+            }}
+            onKeyDown={handleKeyDown}
+            placeholder={t.search.placeholder}
+            className="min-h-10 w-full bg-transparent px-2.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+          />
+          {isSearching && (
+            <Loader2
+              className="mr-2 h-4 w-4 shrink-0 animate-spin text-slate-400"
+              aria-hidden="true"
+            />
+          )}
+          {query.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery('');
+                setLocalHits([]);
+                setPlaceHits([]);
+                setIsOpen(false);
+                setActiveIndex(-1);
+                inputRef.current?.focus();
+              }}
+              aria-label={t.search.clearSearch}
+              className="mr-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-blue-600"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={handleLocateMe}
+          disabled={locating}
+          aria-label={locating ? t.search.nearMeLoading : t.search.nearMe}
+          title={t.search.nearMe}
+          className="flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white/95 px-3 py-2 text-xs font-medium text-slate-700 shadow-lg shadow-slate-900/10 backdrop-blur-md transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-60"
+        >
+          {locating ? (
+            <Loader2 className="h-4 w-4 animate-spin text-blue-600" aria-hidden="true" />
+          ) : (
+            <LocateFixed className="h-4 w-4 text-blue-600" aria-hidden="true" />
+          )}
+          <span className="hidden sm:inline">{t.search.nearMe}</span>
+        </button>
+
+        {/* Grouped autocomplete dropdown */}
+        {showDropdown && (
+          <div
+            id={listboxId}
+            role="listbox"
+            aria-label={t.search.inputLabel}
+            className="absolute top-full right-0 left-0 z-30 mt-1.5 max-h-80 overflow-y-auto rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl shadow-slate-900/15"
+          >
+            {isSearching && flatItems.length === 0 && (
+              <div className="px-3.5 py-2.5 text-xs text-slate-500">{t.search.searching}</div>
+            )}
+
+            {!isSearching && hasSearched && flatItems.length === 0 && (
+              <div className="px-3.5 py-2.5 text-xs text-slate-500">{t.search.noResults}</div>
+            )}
+
+            {localHits.length > 0 && (
+              <div role="group" aria-labelledby={contractorsGroupId}>
+                <div
+                  id={contractorsGroupId}
+                  className="px-3 py-1 text-[11px] font-semibold tracking-wider text-slate-400 uppercase"
+                >
+                  {t.search.contractorsGroup}
+                </div>
+                {localHits.map((hit, idx) => {
+                  const itemId = `${listboxId}-c-${hit.orgnr}`;
+                  const isSelected = idx === activeIndex;
+                  const catMeta = CATEGORY_BY_ID[hit.cat];
+                  return (
+                    <div
+                      key={itemId}
+                      id={itemId}
+                      role="option"
+                      aria-selected={isSelected}
+                      onMouseEnter={() => setActiveIndex(idx)}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() =>
+                        selectDropdownItem({ type: 'contractor', id: itemId, hit })
+                      }
+                      className={`flex cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors ${
+                        isSelected ? 'bg-blue-50 text-blue-950' : 'text-slate-800 hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: catMeta?.color ?? '#475569' }}
+                          aria-hidden="true"
+                        />
+                        <div className="min-w-0">
+                          <div className="truncate font-medium">{hit.name}</div>
+                          <div className="truncate text-xs text-slate-500">
+                            {hit.poststed ? `${hit.poststed} · ` : ''}
+                            {hit.orgnr}
+                          </div>
+                        </div>
+                      </div>
+                      {hit.isApproved && (
+                        <span className="shrink-0 rounded-full border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                          {t.search.approvedTag}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {placeHits.length > 0 && (
+              <div
+                role="group"
+                aria-labelledby={placesGroupId}
+                className={localHits.length > 0 ? 'mt-1 border-t border-slate-100 pt-1' : ''}
+              >
+                <div
+                  id={placesGroupId}
+                  className="px-3 py-1 text-[11px] font-semibold tracking-wider text-slate-400 uppercase"
+                >
+                  {t.search.placesGroup}
+                </div>
+                {placeHits.map((place, idx) => {
+                  const flatIdx = localHits.length + idx;
+                  const itemId = `${listboxId}-p-${place.id}`;
+                  const isSelected = flatIdx === activeIndex;
+                  return (
+                    <div
+                      key={itemId}
+                      id={itemId}
+                      role="option"
+                      aria-selected={isSelected}
+                      onMouseEnter={() => setActiveIndex(flatIdx)}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() =>
+                        selectDropdownItem({ type: 'place', id: itemId, place })
+                      }
+                      className={`flex cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors ${
+                        isSelected ? 'bg-blue-50 text-blue-950' : 'text-slate-800 hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        {place.kind === 'address' ? (
+                          <Navigation
+                            className="h-4 w-4 shrink-0 text-slate-400"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <MapPin
+                            className="h-4 w-4 shrink-0 text-slate-400"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <div className="min-w-0">
+                          <div className="truncate font-medium">{place.label}</div>
+                          {place.subtitle && (
+                            <div className="truncate text-xs text-slate-500">{place.subtitle}</div>
+                          )}
+                        </div>
+                      </div>
+                      <span className="shrink-0 text-[11px] text-slate-400">
+                        {place.kind === 'address' ? t.search.addressLabel : t.search.placeLabel}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {geoError && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50/95 px-3 py-1.5 text-xs text-red-800 shadow-sm backdrop-blur-sm"
+        >
+          <span>{geoError}</span>
+          <button
+            type="button"
+            onClick={() => setGeoError(null)}
+            aria-label={t.search.clearSearch}
+            className="rounded p-0.5 text-red-600 hover:bg-red-100"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      {/* Horizontally scrollable trade category chips */}
+      <div
+        role="group"
+        aria-label={t.search.categoryFilterLabel}
+        className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        <button
+          type="button"
+          aria-pressed={categories.length === 0}
+          onClick={onClearCategories}
+          className={`min-h-8 shrink-0 rounded-full border px-3 py-1 text-xs font-medium whitespace-nowrap shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-blue-600 ${
+            categories.length === 0
+              ? 'border-slate-900 bg-slate-900 text-white'
+              : 'border-slate-200/90 bg-white/95 text-slate-700 hover:bg-slate-50'
+          }`}
+        >
+          {t.search.allCategories}
+        </button>
+
+        {CATEGORIES.map((cat) => {
+          const active = categories.includes(cat.id);
+          return (
+            <button
+              key={cat.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onToggleCategory(cat.id)}
+              className={`flex min-h-8 shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium whitespace-nowrap shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-blue-600 ${
+                active
+                  ? 'border-slate-900 bg-slate-900 text-white'
+                  : 'border-slate-200/90 bg-white/95 text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <span
+                className="h-2.5 w-2.5 shrink-0 rounded-full"
+                style={{ backgroundColor: cat.color }}
+                aria-hidden="true"
+              />
+              <span>{cat.label[lang]}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Sentral godkjenning switch + live contractor count */}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={sgOnly}
+          aria-label={t.search.sgToggleLabel}
+          onClick={onToggleSgOnly}
+          className={`inline-flex min-h-8 items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium shadow-sm backdrop-blur-md transition-colors focus-visible:outline-2 focus-visible:outline-blue-600 ${
+            sgOnly
+              ? 'border-amber-500 bg-amber-500 text-white'
+              : 'border-slate-200/90 bg-white/95 text-slate-700 hover:bg-slate-50'
+          }`}
+        >
+          <Award
+            className={`h-3.5 w-3.5 shrink-0 ${sgOnly ? 'text-white' : 'text-amber-500'}`}
+            aria-hidden="true"
+          />
+          <span>{t.search.sgToggleShort}</span>
+          <span
+            aria-hidden="true"
+            className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
+              sgOnly ? 'bg-amber-700/60' : 'bg-slate-300'
+            }`}
+          >
+            <span
+              className={`inline-block h-3 w-3 transform rounded-full bg-white shadow transition-transform ${
+                sgOnly ? 'translate-x-3.5' : 'translate-x-0.5'
+              }`}
+            />
+          </span>
+        </button>
+
+        <div
+          aria-live="polite"
+          className="rounded-full border border-slate-200/80 bg-white/90 px-2.5 py-1 text-xs font-medium text-slate-600 shadow-sm backdrop-blur-md"
+        >
+          {totalCount > 0 ? t.search.countShowing(filteredCount, totalCount) : t.search.countLoading}
+        </div>
+      </div>
+    </div>
+  );
 }
