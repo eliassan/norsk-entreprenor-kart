@@ -1,6 +1,14 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Award, LocateFixed, Loader2, MapPin, Navigation, Search, X } from 'lucide-react';
-import { CATEGORIES, CATEGORY_BY_ID } from '@norsk-entreprenor-kart/shared';
+import {
+  LocateFixed,
+  Loader2,
+  MapPin,
+  Navigation,
+  Search,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
+import { CATEGORY_BY_ID } from '@norsk-entreprenor-kart/shared';
 import type {
   LocalSearchHit,
   PlaceSearchResult,
@@ -22,13 +30,21 @@ export function SearchFilterBar({
   filteredCount,
   totalCount,
   onToggleCategory,
-  onClearCategories,
   onToggleSgOnly,
   onLocalSearch,
   onSelectPlace,
   onSelectLocalHit,
   onLocateMe,
   topRightSlot,
+  filterOpen = false,
+  activeFilterCount = 0,
+  onToggleFilterDrawer,
+  minTk = null,
+  size = 'all',
+  mvaOnly = false,
+  onChangeSize,
+  onToggleMvaOnly,
+  onResetAllFilters,
 }: SearchFilterBarProps) {
   const t = getMessages(lang);
   const inputId = useId();
@@ -208,12 +224,42 @@ export function SearchFilterBar({
       ref={rootRef}
       className="pointer-events-none flex w-full flex-col items-start gap-2"
     >
-      {/* Row 1: Search + Near me (left) and Language + Shortlist slot (right), always one line */}
+      {/* Row 1: Filter + Search + Near me (left) and Language + Shortlist slot (right), always one line */}
       <div className="relative z-20 flex w-full flex-nowrap items-center justify-between gap-1.5 sm:gap-2">
-        <div className="pointer-events-auto flex min-w-0 flex-1 max-w-[440px] items-center gap-1.5">
+        <div className="pointer-events-auto flex min-w-0 flex-1 max-w-[560px] items-center gap-1 sm:gap-1.5">
+          {onToggleFilterDrawer && (
+            <button
+              type="button"
+              onClick={onToggleFilterDrawer}
+              aria-expanded={filterOpen}
+              aria-controls="filter-drawer"
+              aria-label={filterOpen ? t.filters.closeLabel : t.filters.openLabel}
+              title={t.filters.buttonLabel}
+              className={`flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border px-2 py-2 text-xs font-medium shadow-lg shadow-slate-900/10 backdrop-blur-md transition-colors focus-visible:outline-2 focus-visible:outline-blue-600 sm:px-3 ${
+                filterOpen || activeFilterCount > 0
+                  ? 'border-slate-900 bg-slate-900 text-white hover:bg-slate-800'
+                  : 'border-slate-200/90 bg-white/95 text-slate-700 hover:bg-slate-50 hover:text-slate-900'
+              }`}
+            >
+              <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">{t.filters.buttonLabel}</span>
+              {activeFilterCount > 0 && (
+                <span
+                  className={`inline-flex min-w-4.5 items-center justify-center rounded-full px-1 py-0.5 text-[10px] font-bold leading-none ${
+                    filterOpen || activeFilterCount > 0
+                      ? 'bg-amber-400 text-slate-950'
+                      : 'bg-slate-900 text-white'
+                  }`}
+                >
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
+          )}
+
           <div className="relative flex min-w-0 flex-1 items-center rounded-xl border border-slate-200/90 bg-white/95 shadow-lg shadow-slate-900/10 backdrop-blur-md focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20">
             <Search
-              className="pointer-events-none ml-2.5 h-4 w-4 shrink-0 text-slate-400 sm:ml-3"
+              className="pointer-events-none ml-2 h-4 w-4 shrink-0 text-slate-400 sm:ml-3"
               aria-hidden="true"
             />
             <label htmlFor={inputId} className="sr-only">
@@ -247,7 +293,7 @@ export function SearchFilterBar({
             />
             {isSearching && (
               <Loader2
-                className="mr-2 h-4 w-4 shrink-0 animate-spin text-slate-400"
+                className="mr-1.5 h-4 w-4 shrink-0 animate-spin text-slate-400 sm:mr-2"
                 aria-hidden="true"
               />
             )}
@@ -276,14 +322,14 @@ export function SearchFilterBar({
             disabled={locating}
             aria-label={locating ? t.search.nearMeLoading : t.search.nearMe}
             title={t.search.nearMe}
-            className="flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white/95 px-2.5 py-2 text-xs font-medium text-slate-700 shadow-lg shadow-slate-900/10 backdrop-blur-md transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-60 min-[480px]:px-3"
+            className="flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white/95 px-2 py-2 text-xs font-medium text-slate-700 shadow-lg shadow-slate-900/10 backdrop-blur-md transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-60 min-[580px]:px-3"
           >
             {locating ? (
               <Loader2 className="h-4 w-4 animate-spin text-blue-600" aria-hidden="true" />
             ) : (
               <LocateFixed className="h-4 w-4 text-blue-600" aria-hidden="true" />
             )}
-            <span className="hidden min-[480px]:inline">{t.search.nearMe}</span>
+            <span className="hidden min-[580px]:inline">{t.search.nearMe}</span>
           </button>
         </div>
 
@@ -441,90 +487,91 @@ export function SearchFilterBar({
         </div>
       )}
 
-      {/* Horizontally scrollable trade category chips */}
-      <div
-        role="group"
-        aria-label={t.search.categoryFilterLabel}
-        className="pointer-events-auto flex w-fit max-w-full items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
-        <button
-          type="button"
-          aria-pressed={categories.length === 0}
-          onClick={onClearCategories}
-          className={`min-h-8 shrink-0 rounded-full border px-3 py-1 text-xs font-medium whitespace-nowrap shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-blue-600 ${
-            categories.length === 0
-              ? 'border-slate-900 bg-slate-900 text-white'
-              : 'border-slate-200/90 bg-white/95 text-slate-700 hover:bg-slate-50'
-          }`}
-        >
-          {t.search.allCategories}
-        </button>
-
-        {CATEGORIES.map((cat) => {
-          const active = categories.includes(cat.id);
-          return (
-            <button
-              key={cat.id}
-              type="button"
-              aria-pressed={active}
-              onClick={() => onToggleCategory(cat.id)}
-              className={`flex min-h-8 shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium whitespace-nowrap shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-blue-600 ${
-                active
-                  ? 'border-slate-900 bg-slate-900 text-white'
-                  : 'border-slate-200/90 bg-white/95 text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              <span
-                className="h-2.5 w-2.5 shrink-0 rounded-full"
-                style={{ backgroundColor: cat.color }}
-                aria-hidden="true"
-              />
-              <span>{cat.label[lang]}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Sentral godkjenning switch + live contractor count */}
-      <div className="pointer-events-auto flex w-fit max-w-full flex-wrap items-center gap-2">
-        <button
-          type="button"
-          role="switch"
-          aria-checked={sgOnly}
-          aria-label={t.search.sgToggleLabel}
-          onClick={onToggleSgOnly}
-          className={`inline-flex min-h-8 items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium shadow-sm backdrop-blur-md transition-colors focus-visible:outline-2 focus-visible:outline-blue-600 ${
-            sgOnly
-              ? 'border-amber-500 bg-amber-500 text-white'
-              : 'border-slate-200/90 bg-white/95 text-slate-700 hover:bg-slate-50'
-          }`}
-        >
-          <Award
-            className={`h-3.5 w-3.5 shrink-0 ${sgOnly ? 'text-white' : 'text-amber-500'}`}
-            aria-hidden="true"
-          />
-          <span>{t.search.sgToggleShort}</span>
-          <span
-            aria-hidden="true"
-            className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
-              sgOnly ? 'bg-amber-700/60' : 'bg-slate-300'
-            }`}
-          >
-            <span
-              className={`inline-block h-3 w-3 transform rounded-full bg-white shadow transition-transform ${
-                sgOnly ? 'translate-x-3.5' : 'translate-x-0.5'
-              }`}
-            />
-          </span>
-        </button>
-
+      {/* Conditional Row 2: Active filter pills + live filtered count (hidden by default when unfiltered) */}
+      {(categories.length > 0 || sgOnly || minTk !== null || size !== 'all' || mvaOnly) && (
         <div
           aria-live="polite"
-          className="rounded-full border border-slate-200/80 bg-white/90 px-2.5 py-1 text-xs font-medium text-slate-600 shadow-sm backdrop-blur-md"
+          className={`pointer-events-auto flex w-fit max-w-full flex-wrap items-center gap-1.5 ${
+            filterOpen ? 'sm:ml-[344px]' : ''
+          }`}
         >
-          {totalCount > 0 ? t.search.countShowing(filteredCount, totalCount) : t.search.countLoading}
+          {categories.map((catId) => {
+            const cat = CATEGORY_BY_ID[catId];
+            if (!cat) return null;
+            const label = cat.label[lang];
+            return (
+              <button
+                key={catId}
+                type="button"
+                onClick={() => onToggleCategory(catId)}
+                aria-label={t.filters.removeFilter(label)}
+                className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-slate-900 bg-slate-900 px-2.5 py-0.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-blue-600"
+              >
+                <span
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: cat.color }}
+                  aria-hidden="true"
+                />
+                <span>{label}</span>
+                <X className="h-3 w-3 opacity-80" aria-hidden="true" />
+              </button>
+            );
+          })}
+
+          {(sgOnly || minTk !== null) && (
+            <button
+              type="button"
+              onClick={onToggleSgOnly}
+              aria-label={t.filters.removeFilter(t.search.sgToggleShort)}
+              className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-amber-500 bg-amber-500 px-2.5 py-0.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-amber-600 focus-visible:outline-2 focus-visible:outline-blue-600"
+            >
+              <span>
+                {t.search.sgToggleShort}
+                {minTk !== null ? ` (${t.filters.tkOption(minTk)})` : ''}
+              </span>
+              <X className="h-3 w-3 opacity-90" aria-hidden="true" />
+            </button>
+          )}
+
+          {size !== 'all' && onChangeSize && (
+            <button
+              type="button"
+              onClick={() => onChangeSize('all')}
+              aria-label={t.filters.removeFilter(t.filters.sizes[size])}
+              className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-slate-900 bg-slate-900 px-2.5 py-0.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-blue-600"
+            >
+              <span>{t.filters.sizes[size]}</span>
+              <X className="h-3 w-3 opacity-80" aria-hidden="true" />
+            </button>
+          )}
+
+          {mvaOnly && onToggleMvaOnly && (
+            <button
+              type="button"
+              onClick={onToggleMvaOnly}
+              aria-label={t.filters.removeFilter(t.filters.mvaPill)}
+              className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-blue-600 bg-blue-600 px-2.5 py-0.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-blue-600"
+            >
+              <span>{t.filters.mvaPill}</span>
+              <X className="h-3 w-3 opacity-85" aria-hidden="true" />
+            </button>
+          )}
+
+          <span className="rounded-full border border-slate-200/80 bg-white/95 px-2.5 py-0.5 text-xs font-medium text-slate-600 shadow-sm backdrop-blur-md">
+            {totalCount > 0 ? t.search.countShowing(filteredCount, totalCount) : t.search.countLoading}
+          </span>
+
+          {onResetAllFilters && (
+            <button
+              type="button"
+              onClick={onResetAllFilters}
+              className="inline-flex min-h-7 items-center rounded-full border border-slate-200/90 bg-white/95 px-2.5 py-0.5 text-xs font-medium text-slate-700 shadow-sm backdrop-blur-md transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-600"
+            >
+              {t.filters.resetAll}
+            </button>
+          )}
         </div>
-      </div>
+      )}
     </div>
   );
 }

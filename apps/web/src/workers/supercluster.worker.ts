@@ -1,5 +1,6 @@
 import Supercluster from 'supercluster';
 import {
+  FLAG_MVA,
   FLAG_SENTRAL_GODKJENNING,
   getSgSummary,
   hasFlag,
@@ -9,8 +10,11 @@ import {
   type ContractorsDataset,
 } from '@norsk-entreprenor-kart/shared';
 import type {
+  CategoryCounts,
+  CompanySizeFilter,
   LocalSearchHit,
   MapClusterFeature,
+  MinTiltaksklasse,
   PointFeatureProperties,
   WorkerRequest,
   WorkerResponse,
@@ -33,31 +37,81 @@ let dataset: ContractorsDataset | null = null;
 let nameLower: string[] = [];
 let activeCategories: Set<CategoryId> | null = null;
 let activeSgOnly = false;
+let activeMinTk: MinTiltaksklasse = null;
+let activeSize: CompanySizeFilter = 'all';
+let activeMvaOnly = false;
 let clusterIndex: Supercluster<PointFeatureProperties, Record<string, never>> | null = null;
 
-function buildClusterIndex(): number {
+function createEmptyCategoryCounts(): CategoryCounts {
+  return {
+    0: 0,
+    1: 0,
+    2: 0,
+    3: 0,
+    4: 0,
+    5: 0,
+    6: 0,
+    7: 0,
+    8: 0,
+  };
+}
+
+function matchesSize(emp: number, size: CompanySizeFilter): boolean {
+  switch (size) {
+    case 'solo':
+      return emp <= 1;
+    case 'small':
+      return emp >= 2 && emp <= 9;
+    case 'medium':
+      return emp >= 10 && emp <= 49;
+    case 'large':
+      return emp >= 50;
+    default:
+      return true;
+  }
+}
+
+function buildClusterIndex(): { filteredCount: number; categoryCounts: CategoryCounts } {
+  const categoryCounts = createEmptyCategoryCounts();
   if (!dataset) {
     clusterIndex = null;
-    return 0;
+    return { filteredCount: 0, categoryCounts };
   }
 
   const features: Array<Supercluster.PointFeature<PointFeatureProperties>> = [];
   const { count, latE5, lonE5, orgnr, name, cat, flags, emp } = dataset;
+  const requireSg = activeSgOnly || activeMinTk !== null;
 
   for (let i = 0; i < count; i++) {
     const rowCat = cat[i];
-    if (activeCategories && !activeCategories.has(rowCat)) {
+    const rowFlags = flags[i] ?? 0;
+    const isApproved = hasFlag(rowFlags, FLAG_SENTRAL_GODKJENNING);
+    if (requireSg && !isApproved) {
       continue;
     }
-    const isApproved = hasFlag(flags[i] ?? 0, FLAG_SENTRAL_GODKJENNING);
-    if (activeSgOnly && !isApproved) {
+
+    const sgMaxClass: 0 | 1 | 2 | 3 = isApproved
+      ? (getSgSummary(dataset, i)?.maxClass ?? 0)
+      : 0;
+    if (activeMinTk !== null && sgMaxClass < activeMinTk) {
+      continue;
+    }
+
+    if (activeMvaOnly && !hasFlag(rowFlags, FLAG_MVA)) {
       continue;
     }
 
     const rowEmp = emp[i] ?? 0;
-    const sgMaxClass: 0 | 1 | 2 | 3 = isApproved
-      ? (getSgSummary(dataset, i)?.maxClass ?? 0)
-      : 0;
+    if (!matchesSize(rowEmp, activeSize)) {
+      continue;
+    }
+
+    categoryCounts[rowCat] = (categoryCounts[rowCat] ?? 0) + 1;
+
+    if (activeCategories && !activeCategories.has(rowCat)) {
+      continue;
+    }
+
     const labelPriority = -(
       (isApproved ? 100_000 : 0) + Math.min(rowEmp, 99_999)
     );
@@ -89,7 +143,7 @@ function buildClusterIndex(): number {
   });
   nextIndex.load(features);
   clusterIndex = nextIndex;
-  return features.length;
+  return { filteredCount: features.length, categoryCounts };
 }
 
 function searchDataset(rawQuery: string, limit: number): LocalSearchHit[] {
@@ -180,11 +234,15 @@ self.onmessage = (event: MessageEvent<InternalWorkerRequest>) => {
       nameLower = msg.dataset.name.map((n) => n.toLowerCase());
       activeCategories = null;
       activeSgOnly = false;
-      const filteredCount = buildClusterIndex();
+      activeMinTk = null;
+      activeSize = 'all';
+      activeMvaOnly = false;
+      const { filteredCount, categoryCounts } = buildClusterIndex();
       post({
         type: 'READY',
         totalCount: dataset.count,
         filteredCount,
+        categoryCounts,
       });
       break;
     }
@@ -193,10 +251,14 @@ self.onmessage = (event: MessageEvent<InternalWorkerRequest>) => {
       activeCategories =
         msg.categories && msg.categories.length > 0 ? new Set(msg.categories) : null;
       activeSgOnly = msg.sgOnly;
-      const filteredCount = buildClusterIndex();
+      activeMinTk = msg.minTk ?? null;
+      activeSize = msg.size ?? 'all';
+      activeMvaOnly = Boolean(msg.mvaOnly);
+      const { filteredCount, categoryCounts } = buildClusterIndex();
       post({
         type: 'FILTERED',
         filteredCount,
+        categoryCounts,
       });
       break;
     }

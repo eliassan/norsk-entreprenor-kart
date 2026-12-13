@@ -2,6 +2,9 @@ import type { ReactNode } from 'react';
 import type { CategoryId, ContractorRecord, ContractorsDataset } from '@norsk-entreprenor-kart/shared';
 
 export type Language = 'no' | 'en';
+export type CompanySizeFilter = 'all' | 'solo' | 'small' | 'medium' | 'large';
+export type MinTiltaksklasse = null | 1 | 2 | 3;
+export type CategoryCounts = Record<CategoryId, number>;
 
 export interface MapViewport {
   lat: number;
@@ -15,6 +18,9 @@ export interface UrlState {
   z: number;
   categories: CategoryId[];
   sgOnly: boolean;
+  minTk: MinTiltaksklasse;
+  size: CompanySizeFilter;
+  mvaOnly: boolean;
   org: string | null;
 }
 
@@ -74,7 +80,14 @@ export interface BrregDetail {
 
 export type WorkerRequest =
   | { type: 'INIT'; dataset: ContractorsDataset }
-  | { type: 'SET_FILTER'; categories: CategoryId[] | null; sgOnly: boolean }
+  | {
+      type: 'SET_FILTER';
+      categories: CategoryId[] | null;
+      sgOnly: boolean;
+      minTk?: MinTiltaksklasse;
+      size?: CompanySizeFilter;
+      mvaOnly?: boolean;
+    }
   | {
       type: 'GET_CLUSTERS';
       requestId: number;
@@ -115,8 +128,13 @@ export interface MapClusterFeature {
 }
 
 export type WorkerResponse =
-  | { type: 'READY'; totalCount: number; filteredCount: number }
-  | { type: 'FILTERED'; filteredCount: number }
+  | {
+      type: 'READY';
+      totalCount: number;
+      filteredCount: number;
+      categoryCounts?: CategoryCounts;
+    }
+  | { type: 'FILTERED'; filteredCount: number; categoryCounts?: CategoryCounts }
   | { type: 'CLUSTERS'; requestId: number; features: MapClusterFeature[] }
   | { type: 'EXPANSION_ZOOM'; requestId: number; clusterId: number; zoom: number }
   | { type: 'LEAVES'; requestId: number; clusterId: number; leaves: ContractorRecord[] }
@@ -158,6 +176,37 @@ export interface SearchFilterBarProps {
   onSelectLocalHit: (hit: LocalSearchHit) => void;
   onLocateMe: (coords: { lat: number; lng: number }) => void;
   topRightSlot?: ReactNode;
+  filterOpen?: boolean;
+  activeFilterCount?: number;
+  onToggleFilterDrawer?: () => void;
+  minTk?: MinTiltaksklasse;
+  size?: CompanySizeFilter;
+  mvaOnly?: boolean;
+  onChangeMinTk?: (tk: MinTiltaksklasse) => void;
+  onChangeSize?: (size: CompanySizeFilter) => void;
+  onToggleMvaOnly?: () => void;
+  onResetAllFilters?: () => void;
+}
+
+export interface FilterDrawerProps {
+  open: boolean;
+  lang: Language;
+  categories: CategoryId[];
+  sgOnly: boolean;
+  minTk: MinTiltaksklasse;
+  size: CompanySizeFilter;
+  mvaOnly: boolean;
+  filteredCount: number;
+  totalCount: number;
+  categoryCounts: CategoryCounts | null;
+  onToggleCategory: (cat: CategoryId) => void;
+  onClearCategories: () => void;
+  onToggleSgOnly: () => void;
+  onChangeMinTk: (tk: MinTiltaksklasse) => void;
+  onChangeSize: (size: CompanySizeFilter) => void;
+  onToggleMvaOnly: () => void;
+  onResetAll: () => void;
+  onClose: () => void;
 }
 
 export interface CompanyDrawerProps {

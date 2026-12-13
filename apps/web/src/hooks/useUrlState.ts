@@ -7,9 +7,19 @@ import {
 } from '@norsk-entreprenor-kart/shared';
 import {
   DEFAULT_VIEWPORT,
+  type CompanySizeFilter,
   type MapViewport,
+  type MinTiltaksklasse,
   type UrlState,
 } from '../types/contracts.ts';
+
+const VALID_SIZE_FILTERS = new Set<CompanySizeFilter>([
+  'all',
+  'solo',
+  'small',
+  'medium',
+  'large',
+]);
 
 const MIN_LAT = -85;
 const MAX_LAT = 85;
@@ -104,8 +114,23 @@ export function parseUrlState(search: string): UrlState {
     }
   }
 
+  const rawTk = params.get('tk');
+  const minTk: MinTiltaksklasse =
+    rawTk === '1' || rawTk === '2' || rawTk === '3'
+      ? (Number(rawTk) as 1 | 2 | 3)
+      : null;
+
   const sgRaw = params.get('sg');
-  const sgOnly = sgRaw === '1' || sgRaw === 'true';
+  const sgOnly = sgRaw === '1' || sgRaw === 'true' || minTk !== null;
+
+  const rawSize = params.get('size');
+  const size: CompanySizeFilter =
+    rawSize && VALID_SIZE_FILTERS.has(rawSize as CompanySizeFilter)
+      ? (rawSize as CompanySizeFilter)
+      : 'all';
+
+  const rawMva = params.get('mva');
+  const mvaOnly = rawMva === '1' || rawMva === 'true';
 
   const org = normalizeOrg(params.get('org'));
 
@@ -115,6 +140,9 @@ export function parseUrlState(search: string): UrlState {
     z,
     categories: normalizeCategories(parsedCats),
     sgOnly,
+    minTk,
+    size,
+    mvaOnly,
     org,
   };
 }
@@ -134,8 +162,20 @@ export function serializeUrlState(state: UrlState): string {
     params.set('cat', cats.join(','));
   }
 
-  if (state.sgOnly) {
+  if (state.sgOnly || state.minTk !== null) {
     params.set('sg', '1');
+  }
+
+  if (state.minTk !== null) {
+    params.set('tk', String(state.minTk));
+  }
+
+  if (state.size !== 'all') {
+    params.set('size', state.size);
+  }
+
+  if (state.mvaOnly) {
+    params.set('mva', '1');
   }
 
   if (state.org) {
@@ -159,6 +199,9 @@ export function useUrlState() {
           ...DEFAULT_VIEWPORT,
           categories: [],
           sgOnly: false,
+          minTk: null,
+          size: 'all',
+          mvaOnly: false,
           org: null,
         }
   );
@@ -224,11 +267,86 @@ export function useUrlState() {
 
   const setSgOnly = useCallback((sgOnly: boolean) => {
     const prev = stateRef.current;
-    if (sgOnly === prev.sgOnly) {
+    const nextMinTk = sgOnly ? prev.minTk : null;
+    if (sgOnly === prev.sgOnly && nextMinTk === prev.minTk) {
       return;
     }
 
-    const next: UrlState = { ...prev, sgOnly };
+    const next: UrlState = { ...prev, sgOnly, minTk: nextMinTk };
+    stateRef.current = next;
+    setUrlState(next);
+
+    if (typeof window !== 'undefined') {
+      window.history.replaceState(null, '', buildTargetUrl(next));
+    }
+  }, []);
+
+  const setMinTk = useCallback((minTk: MinTiltaksklasse) => {
+    const prev = stateRef.current;
+    const nextSgOnly = minTk !== null ? true : prev.sgOnly;
+    if (minTk === prev.minTk && nextSgOnly === prev.sgOnly) {
+      return;
+    }
+
+    const next: UrlState = { ...prev, minTk, sgOnly: nextSgOnly };
+    stateRef.current = next;
+    setUrlState(next);
+
+    if (typeof window !== 'undefined') {
+      window.history.replaceState(null, '', buildTargetUrl(next));
+    }
+  }, []);
+
+  const setSize = useCallback((size: CompanySizeFilter) => {
+    const prev = stateRef.current;
+    if (size === prev.size) {
+      return;
+    }
+
+    const next: UrlState = { ...prev, size };
+    stateRef.current = next;
+    setUrlState(next);
+
+    if (typeof window !== 'undefined') {
+      window.history.replaceState(null, '', buildTargetUrl(next));
+    }
+  }, []);
+
+  const setMvaOnly = useCallback((mvaOnly: boolean) => {
+    const prev = stateRef.current;
+    if (mvaOnly === prev.mvaOnly) {
+      return;
+    }
+
+    const next: UrlState = { ...prev, mvaOnly };
+    stateRef.current = next;
+    setUrlState(next);
+
+    if (typeof window !== 'undefined') {
+      window.history.replaceState(null, '', buildTargetUrl(next));
+    }
+  }, []);
+
+  const resetFilters = useCallback(() => {
+    const prev = stateRef.current;
+    if (
+      prev.categories.length === 0 &&
+      !prev.sgOnly &&
+      prev.minTk === null &&
+      prev.size === 'all' &&
+      !prev.mvaOnly
+    ) {
+      return;
+    }
+
+    const next: UrlState = {
+      ...prev,
+      categories: [],
+      sgOnly: false,
+      minTk: null,
+      size: 'all',
+      mvaOnly: false,
+    };
     stateRef.current = next;
     setUrlState(next);
 
@@ -258,6 +376,10 @@ export function useUrlState() {
     setViewport,
     setCategories,
     setSgOnly,
+    setMinTk,
+    setSize,
+    setMvaOnly,
+    resetFilters,
     setSelectedOrg,
   };
 }

@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ContractorsDataset } from '@norsk-entreprenor-kart/shared';
+import {
+  FLAG_MVA,
+  FLAG_SENTRAL_GODKJENNING,
+  getSgSummary,
+  hasFlag,
+  type ContractorsDataset,
+} from '@norsk-entreprenor-kart/shared';
 import mockDataset from '../../public/data/mock-contractors.json';
 
 const postedMessages: unknown[] = [];
@@ -25,11 +31,12 @@ describe('supercluster.worker', () => {
 
   it('initializes, filters by category and sgOnly, and searches locally', () => {
     const ready = send({ type: 'INIT', dataset });
-    expect(ready).toEqual({
+    expect(ready).toMatchObject({
       type: 'READY',
       totalCount: dataset.count,
       filteredCount: dataset.count,
     });
+    expect(ready.categoryCounts).toBeDefined();
 
     const filtered = send({
       type: 'SET_FILTER',
@@ -40,6 +47,33 @@ describe('supercluster.worker', () => {
     expect(typeof filtered.filteredCount).toBe('number');
     expect((filtered.filteredCount as number) > 0).toBe(true);
     expect((filtered.filteredCount as number) < dataset.count).toBe(true);
+    const countsAfterSg = filtered.categoryCounts as Record<number, number>;
+    expect(countsAfterSg[0]).toBe(filtered.filteredCount);
+
+    const minTkFiltered = send({
+      type: 'SET_FILTER',
+      categories: null,
+      sgOnly: true,
+      minTk: 3,
+      size: 'large',
+      mvaOnly: true,
+    });
+    let expectedMinTkLargeMva = 0;
+    for (let i = 0; i < dataset.count; i++) {
+      const f = dataset.flags[i];
+      if (
+        hasFlag(f, FLAG_SENTRAL_GODKJENNING) &&
+        hasFlag(f, FLAG_MVA) &&
+        (getSgSummary(dataset, i)?.maxClass ?? 0) >= 3 &&
+        dataset.emp[i] >= 50
+      ) {
+        expectedMinTkLargeMva++;
+      }
+    }
+    expect(minTkFiltered.type).toBe('FILTERED');
+    expect(expectedMinTkLargeMva).toBeGreaterThan(0);
+    expect(minTkFiltered.filteredCount).toBe(expectedMinTkLargeMva);
+    expect((minTkFiltered.filteredCount as number) < dataset.count).toBe(true);
 
     // Reset filter and test clusters + leaves for overlapping mock pins
     send({ type: 'SET_FILTER', categories: null, sgOnly: false });

@@ -8,6 +8,7 @@ import {
   type MetaManifest,
 } from '@norsk-entreprenor-kart/shared';
 import { CompanyDrawer } from './components/CompanyDrawer.tsx';
+import { FilterDrawer } from './components/FilterDrawer.tsx';
 import { MapView } from './components/MapView.tsx';
 import { SearchFilterBar } from './components/SearchFilterBar.tsx';
 import { ShortlistDrawer } from './components/ShortlistDrawer.tsx';
@@ -15,6 +16,7 @@ import { useUrlState } from './hooks/useUrlState.ts';
 import { formatAttribution, getInitialLanguage, saveLanguage } from './i18n/index.ts';
 import { loadShortlist, saveShortlist } from './services/shortlist.ts';
 import type {
+  CategoryCounts,
   Language,
   LocalSearchHit,
   MapViewport,
@@ -68,7 +70,17 @@ async function fetchDatasetWithFallback(signal: AbortSignal): Promise<{
 }
 
 export default function App() {
-  const { urlState, setViewport, setCategories, setSgOnly, setSelectedOrg } = useUrlState();
+  const {
+    urlState,
+    setViewport,
+    setCategories,
+    setSgOnly,
+    setMinTk,
+    setSize,
+    setMvaOnly,
+    resetFilters,
+    setSelectedOrg,
+  } = useUrlState();
 
   const [lang, setLang] = useState<Language>(() => getInitialLanguage());
   const [dataset, setDataset] = useState<ContractorsDataset | null>(null);
@@ -81,9 +93,11 @@ export default function App() {
   const [datasetReady, setDatasetReady] = useState<boolean>(false);
   const [totalCount, setTotalCount] = useState<number>(0);
   const [filteredCount, setFilteredCount] = useState<number>(0);
+  const [categoryCounts, setCategoryCounts] = useState<CategoryCounts | null>(null);
 
   const [shortlistOrgnrs, setShortlistOrgnrs] = useState<string[]>(() => loadShortlist());
   const [shortlistOpen, setShortlistOpen] = useState<boolean>(false);
+  const [filterOpen, setFilterOpen] = useState<boolean>(false);
   const [flyToTarget, setFlyToTarget] = useState<{
     lat: number;
     lng: number;
@@ -140,9 +154,15 @@ export default function App() {
       if (msg.type === 'READY') {
         setTotalCount(msg.totalCount);
         setFilteredCount(msg.filteredCount);
+        if (msg.categoryCounts) {
+          setCategoryCounts(msg.categoryCounts);
+        }
         setDatasetReady(true);
       } else if (msg.type === 'FILTERED') {
         setFilteredCount(msg.filteredCount);
+        if (msg.categoryCounts) {
+          setCategoryCounts(msg.categoryCounts);
+        }
       } else if (msg.type === 'SEARCH_RESULTS') {
         const pending = pendingSearchesRef.current.get(msg.requestId);
         if (pending) {
@@ -179,7 +199,12 @@ export default function App() {
 
   useEffect(() => {
     if (!worker || !datasetReady) return;
-    const hasFilter = urlState.categories.length > 0 || urlState.sgOnly;
+    const hasFilter =
+      urlState.categories.length > 0 ||
+      urlState.sgOnly ||
+      urlState.minTk !== null ||
+      urlState.size !== 'all' ||
+      urlState.mvaOnly;
     if (!hasFilter && !hasAppliedFilterRef.current) {
       return;
     }
@@ -188,9 +213,20 @@ export default function App() {
       type: 'SET_FILTER',
       categories: urlState.categories.length > 0 ? urlState.categories : null,
       sgOnly: urlState.sgOnly,
+      minTk: urlState.minTk,
+      size: urlState.size,
+      mvaOnly: urlState.mvaOnly,
     };
     worker.postMessage(message);
-  }, [worker, datasetReady, urlState.categories, urlState.sgOnly]);
+  }, [
+    worker,
+    datasetReady,
+    urlState.categories,
+    urlState.sgOnly,
+    urlState.minTk,
+    urlState.size,
+    urlState.mvaOnly,
+  ]);
 
   const orgnrToIndex = useMemo(() => {
     const map = new Map<string, number>();
@@ -257,6 +293,34 @@ export default function App() {
   const handleToggleSgOnly = useCallback(() => {
     setSgOnly(!urlState.sgOnly);
   }, [urlState.sgOnly, setSgOnly]);
+
+  const handleToggleMvaOnly = useCallback(() => {
+    setMvaOnly(!urlState.mvaOnly);
+  }, [urlState.mvaOnly, setMvaOnly]);
+
+  const handleToggleFilterDrawer = useCallback(() => {
+    setFilterOpen((prev) => {
+      const next = !prev;
+      if (
+        next &&
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(max-width: 639px)').matches
+      ) {
+        setShortlistOpen(false);
+        setSelectedOrg(null);
+      }
+      return next;
+    });
+  }, [setSelectedOrg]);
+
+  const activeFilterCount = useMemo(
+    () =>
+      urlState.categories.length +
+      (urlState.sgOnly || urlState.minTk !== null ? 1 : 0) +
+      (urlState.size !== 'all' ? 1 : 0) +
+      (urlState.mvaOnly ? 1 : 0),
+    [urlState.categories.length, urlState.sgOnly, urlState.minTk, urlState.size, urlState.mvaOnly]
+  );
 
   const handleLocalSearch = useCallback(
     (query: string): Promise<LocalSearchHit[]> => {
@@ -381,7 +445,7 @@ export default function App() {
           onFilteredCountChange={setFilteredCount}
         />
 
-        <div className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-between p-2.5 sm:p-4">
+        <div className="pointer-events-none absolute inset-0 z-30 flex flex-col justify-between p-2.5 sm:p-4">
           <div className="pointer-events-none min-w-0 w-full">
             <SearchFilterBar
               lang={lang}
@@ -396,6 +460,16 @@ export default function App() {
               onSelectPlace={handleSelectPlace}
               onSelectLocalHit={handleSelectLocalHit}
               onLocateMe={handleLocateMe}
+              filterOpen={filterOpen}
+              activeFilterCount={activeFilterCount}
+              onToggleFilterDrawer={handleToggleFilterDrawer}
+              minTk={urlState.minTk}
+              size={urlState.size}
+              mvaOnly={urlState.mvaOnly}
+              onChangeMinTk={setMinTk}
+              onChangeSize={setSize}
+              onToggleMvaOnly={handleToggleMvaOnly}
+              onResetAllFilters={resetFilters}
               topRightSlot={
                 <>
                   <div
@@ -432,7 +506,19 @@ export default function App() {
                   <button
                     type="button"
                     aria-expanded={shortlistOpen}
-                    onClick={() => setShortlistOpen((prev) => !prev)}
+                    onClick={() =>
+                      setShortlistOpen((prev) => {
+                        const next = !prev;
+                        if (
+                          next &&
+                          typeof window !== 'undefined' &&
+                          window.matchMedia?.('(max-width: 639px)').matches
+                        ) {
+                          setFilterOpen(false);
+                        }
+                        return next;
+                      })
+                    }
                     className="inline-flex min-h-9 items-center gap-1 rounded-full bg-white/95 px-2.5 py-1.5 text-xs font-semibold text-slate-800 shadow-md ring-1 ring-slate-900/10 backdrop-blur-sm transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 sm:gap-1.5 sm:px-3.5"
                   >
                     <Bookmark className="h-3.5 w-3.5 shrink-0 text-amber-500" aria-hidden="true" />
@@ -497,6 +583,27 @@ export default function App() {
           </div>
         </div>
       </main>
+
+      <FilterDrawer
+        open={filterOpen}
+        lang={lang}
+        categories={urlState.categories}
+        sgOnly={urlState.sgOnly}
+        minTk={urlState.minTk}
+        size={urlState.size}
+        mvaOnly={urlState.mvaOnly}
+        filteredCount={filteredCount}
+        totalCount={totalCount}
+        categoryCounts={categoryCounts}
+        onToggleCategory={handleToggleCategory}
+        onClearCategories={handleClearCategories}
+        onToggleSgOnly={handleToggleSgOnly}
+        onChangeMinTk={setMinTk}
+        onChangeSize={setSize}
+        onToggleMvaOnly={handleToggleMvaOnly}
+        onResetAll={resetFilters}
+        onClose={() => setFilterOpen(false)}
+      />
 
       <CompanyDrawer
         contractor={selectedContractor}

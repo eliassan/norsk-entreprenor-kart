@@ -1,4 +1,4 @@
-import type { Language } from '../types/contracts.ts';
+import type { CompanySizeFilter, Language } from '../types/contracts.ts';
 
 export const LANG_STORAGE_KEY = 'norsk-entreprenor-kart:lang';
 
@@ -71,6 +71,29 @@ export interface Messages {
     selectItem: (name: string) => string;
     countBadge: (count: number) => string;
     approved: string;
+  };
+  filters: {
+    buttonLabel: string;
+    openLabel: string;
+    closeLabel: string;
+    title: string;
+    categoriesHeading: string;
+    allCategories: string;
+    clearCategories: string;
+    approvalHeading: string;
+    sgOnlyLabel: string;
+    goldRingHint: string;
+    minTkLabel: string;
+    tkAny: string;
+    tkOption: (cls: 1 | 2 | 3) => string;
+    sizeHeading: string;
+    sizes: Record<CompanySizeFilter, string>;
+    mvaHeading: string;
+    mvaOnlyLabel: string;
+    mvaPill: string;
+    resetAll: string;
+    showResults: (count: number) => string;
+    removeFilter: (label: string) => string;
   };
 }
 
@@ -146,6 +169,35 @@ export const MESSAGES: Record<Language, Messages> = {
       countBadge: (count) => `${count} lagret`,
       approved: 'Sentral godkjenning',
     },
+    filters: {
+      buttonLabel: 'Filter',
+      openLabel: 'Åpne filterpanel',
+      closeLabel: 'Lukk filterpanel',
+      title: 'Filtre',
+      categoriesHeading: 'Bransjekategorier',
+      allCategories: 'Alle',
+      clearCategories: 'Nullstill',
+      approvalHeading: 'Sentral godkjenning (DiBK)',
+      sgOnlyLabel: 'Kun med Sentral godkjenning',
+      goldRingHint: 'Vises med gullring på kartet',
+      minTkLabel: 'Minimum tiltaksklasse',
+      tkAny: 'Alle',
+      tkOption: (cls) => `tk ${cls}+`,
+      sizeHeading: 'Bedriftsstørrelse',
+      sizes: {
+        all: 'Alle',
+        solo: 'Solo (0–1)',
+        small: '2–9 ans.',
+        medium: '10–49 ans.',
+        large: '50+ ans.',
+      },
+      mvaHeading: 'MVA-registeret',
+      mvaOnlyLabel: 'Kun MVA-registrerte',
+      mvaPill: 'MVA-registrert',
+      resetAll: 'Nullstill filtre',
+      showResults: (count) => `Vis ${count.toLocaleString('nb-NO')} entreprenører`,
+      removeFilter: (label) => `Fjern filter ${label}`,
+    },
   },
   en: {
     search: {
@@ -217,6 +269,35 @@ export const MESSAGES: Record<Language, Messages> = {
       selectItem: (name) => `Show ${name} on map`,
       countBadge: (count) => `${count} saved`,
       approved: 'Sentral godkjenning',
+    },
+    filters: {
+      buttonLabel: 'Filters',
+      openLabel: 'Open filters panel',
+      closeLabel: 'Close filters panel',
+      title: 'Filters',
+      categoriesHeading: 'Trade categories',
+      allCategories: 'All',
+      clearCategories: 'Clear',
+      approvalHeading: 'Central approval (DiBK)',
+      sgOnlyLabel: 'Central approval only',
+      goldRingHint: 'Shown with a gold ring on the map',
+      minTkLabel: 'Minimum approval class',
+      tkAny: 'Any',
+      tkOption: (cls) => `Class ${cls}+`,
+      sizeHeading: 'Company size',
+      sizes: {
+        all: 'All',
+        solo: 'Solo (0–1)',
+        small: '2–9 emp.',
+        medium: '10–49 emp.',
+        large: '50+ emp.',
+      },
+      mvaHeading: 'VAT registration',
+      mvaOnlyLabel: 'VAT-registered only',
+      mvaPill: 'VAT registered',
+      resetAll: 'Reset filters',
+      showResults: (count) => `Show ${count.toLocaleString('en-US')} contractors`,
+      removeFilter: (label) => `Remove filter ${label}`,
     },
   },
 };

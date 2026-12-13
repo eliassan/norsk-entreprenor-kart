@@ -4,7 +4,9 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  FLAG_MVA,
   FLAG_SENTRAL_GODKJENNING,
+  getSgSummary,
   hasFlag,
   unpackContractor,
   type ContractorsDataset,
@@ -12,6 +14,7 @@ import {
 } from '@norsk-entreprenor-kart/shared';
 import type {
   CompanyDrawerProps,
+  FilterDrawerProps,
   LocalSearchHit,
   MapViewProps,
   SearchFilterBarProps,
@@ -72,6 +75,17 @@ vi.mock('../src/components/SearchFilterBar.tsx', () => ({
       <button type="button" onClick={props.onToggleSgOnly}>
         Toggle SG
       </button>
+      {props.onToggleFilterDrawer && (
+        <button
+          type="button"
+          data-testid="toggle-filter-drawer"
+          aria-expanded={Boolean(props.filterOpen)}
+          data-active-count={props.activeFilterCount ?? 0}
+          onClick={props.onToggleFilterDrawer}
+        >
+          Filter ({props.activeFilterCount ?? 0})
+        </button>
+      )}
       <button
         type="button"
         onClick={async () => {
@@ -86,6 +100,29 @@ vi.mock('../src/components/SearchFilterBar.tsx', () => ({
       {props.topRightSlot}
     </div>
   ),
+}));
+
+vi.mock('../src/components/FilterDrawer.tsx', () => ({
+  FilterDrawer: (props: FilterDrawerProps) =>
+    props.open ? (
+      <aside data-testid="filter-drawer" data-filtered-count={props.filteredCount}>
+        <button type="button" onClick={() => props.onChangeMinTk(2)}>
+          Min Tk 2
+        </button>
+        <button type="button" onClick={() => props.onChangeSize('medium')}>
+          Size Medium
+        </button>
+        <button type="button" onClick={props.onToggleMvaOnly}>
+          Toggle MVA
+        </button>
+        <button type="button" onClick={props.onResetAll}>
+          Reset All Filters
+        </button>
+        <button type="button" onClick={props.onClose}>
+          Close Filter
+        </button>
+      </aside>
+    ) : null,
 }));
 
 vi.mock('../src/components/CompanyDrawer.tsx', () => ({
@@ -152,14 +189,28 @@ class MockWorker {
       });
     } else if (msg.type === 'SET_FILTER' && this.dataset) {
       let count = 0;
+      const requireSg = msg.sgOnly || (msg.minTk !== null && msg.minTk !== undefined);
       for (let i = 0; i < this.dataset.count; i += 1) {
+        const flags = this.dataset.flags[i];
+        const emp = this.dataset.emp[i] ?? 0;
         const catOk =
           !msg.categories ||
           msg.categories.length === 0 ||
           msg.categories.includes(this.dataset.cat[i]);
-        const sgOk =
-          !msg.sgOnly || hasFlag(this.dataset.flags[i], FLAG_SENTRAL_GODKJENNING);
-        if (catOk && sgOk) count += 1;
+        const sgOk = !requireSg || hasFlag(flags, FLAG_SENTRAL_GODKJENNING);
+        const tk = hasFlag(flags, FLAG_SENTRAL_GODKJENNING)
+          ? (getSgSummary(this.dataset, i)?.maxClass ?? 0)
+          : 0;
+        const tkOk = !msg.minTk || tk >= msg.minTk;
+        const mvaOk = !msg.mvaOnly || hasFlag(flags, FLAG_MVA);
+        const sizeOk =
+          !msg.size ||
+          msg.size === 'all' ||
+          (msg.size === 'solo' && emp <= 1) ||
+          (msg.size === 'small' && emp >= 2 && emp <= 9) ||
+          (msg.size === 'medium' && emp >= 10 && emp <= 49) ||
+          (msg.size === 'large' && emp >= 50);
+        if (catOk && sgOk && tkOk && mvaOk && sizeOk) count += 1;
       }
       this.emit({ type: 'FILTERED', filteredCount: count });
     } else if (msg.type === 'SEARCH' && this.dataset) {
@@ -402,6 +453,31 @@ describe('App', () => {
     });
     expect(screen.getByTestId('map-view')).toHaveAttribute('data-categories', '');
     expect(screen.getByTestId('map-view')).toHaveAttribute('data-sg-only', 'false');
+
+    // Open FilterDrawer and apply extended filters (minTk, size, mva) + reset
+    const filterBtn = screen.getByTestId('toggle-filter-drawer');
+    await user.click(filterBtn);
+    expect(screen.getByTestId('filter-drawer')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Min Tk 2' }));
+    await user.click(screen.getByRole('button', { name: 'Size Medium' }));
+    await user.click(screen.getByRole('button', { name: 'Toggle MVA' }));
+
+    await waitFor(() => {
+      expect(filterBtn).toHaveAttribute('data-active-count', '3');
+    });
+    expect(window.location.search).toContain('tk=2');
+    expect(window.location.search).toContain('size=medium');
+    expect(window.location.search).toContain('mva=1');
+
+    await user.click(screen.getByRole('button', { name: 'Reset All Filters' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('count-readout')).toHaveTextContent('50/50');
+    });
+    expect(filterBtn).toHaveAttribute('data-active-count', '0');
+
+    await user.click(screen.getByRole('button', { name: 'Close Filter' }));
+    expect(screen.queryByTestId('filter-drawer')).not.toBeInTheDocument();
   });
 
   it('bridges local worker search requests and handles dataset fetch errors with retry', async () => {
