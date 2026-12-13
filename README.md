@@ -15,8 +15,7 @@ An interactive, open-source map of Norwegian construction and trades contractors
 - **Map tiles**: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors · [OpenFreeMap](https://openfreemap.org)
 - **Company & branch registry**: [Brønnøysundregistrene — Enhetsregisteret](https://data.brreg.no) ([NLOD 2.0](https://data.norge.no/nlod/no/2.0))
 - **Central approval (*Sentral godkjenning*)**: [Direktoratet for byggkvalitet (DiBK)](https://sgregister.dibk.no) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))
-- **Addresses & place names**: [Kartverket / Geonorge](https://www.geonorge.no) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))
-- **Postal code centroid fallback**: [Erik Bolstad — Norske postnummer med koordinatar](https://www.erikbolstad.no/postnummer-koordinatar/) ([CC BY](https://creativecommons.org/licenses/by/4.0/))
+- **Addresses, postal centroids & place names**: [Kartverket / Geonorge](https://www.geonorge.no) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))
 
 ## Implementation Plan
 

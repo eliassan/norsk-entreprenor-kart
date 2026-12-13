@@ -34,21 +34,20 @@ All datasets are free and require no API keys or paid subscriptions:
    - **Weekly sync (ETL):** `GET https://sgregister.dibk.no/api/enterprises` with header `Accept: application/vnd.sgpub.v2`
    - Respect API limits (`300 req / 5 min` per IP; `/search` `60 req / min`). Filter strictly to currently valid/active approvals (`godkjenningsstatus`).
    - Provides approval areas, functions (`PRO`, `UTF`, `KTR`), and `tiltaksklasse` (`1`–`3`).
-3. **Kartverket / Geonorge — Addresses & Place Names** ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))
-   - **Bulk geocoding (ETL):** Resolve the national (`Hele landet`) Matrikkelen Adresse CSV ZIP from the official Atom feed:
+3. **Kartverket / Geonorge — Addresses, Postal Centroids & Place Names** ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))
+   - **Bulk geocoding & postal centroid fallback (ETL):** Resolve the national (`Hele landet`) Matrikkelen Adresse CSV ZIP from the official Atom feed:
      - `https://nedlasting.geonorge.no/geonorge/ATOM-feeds/MatrikkelenAdresse_AtomFeedCSV.xml`
      - Prefer `EPSG:4326` (WGS84) if available in the feed; otherwise convert `EPSG:25833` (ETRS89 / UTM zone 33N) → WGS84 (`EPSG:4326`) via `proj4` during ingest.
+     - While streaming the national Matrikkelen CSV, accumulate running `(lat, lon)` sums per `postnummer` to compute accurate Norwegian postal-code centroids directly from Kartverket data (used as fallback for `Postboks` or unmatched street addresses, flagged with `FLAG_APPROX_COORDS`). No third-party postal dataset required.
    - **Live frontend search autocomplete:**
      - `https://ws.geonorge.no/stedsnavn/v1/navn` (cities, towns, *kommuner*)
      - `https://ws.geonorge.no/adresser/v1/sok` (street addresses)
-4. **Postal Code Centroid Fallback** ([CC BY](https://creativecommons.org/licenses/by/4.0/))
-   - Erik Bolstad's open dataset: `https://www.erikbolstad.no/postnummer-koordinatar/txt/postnummer.csv`
-   - Used as fallback for `Postboks` or unmatched street addresses (flagged with `FLAG_APPROX_COORDS`).
-5. **OpenFreeMap / OpenStreetMap** (ODbL / CC BY)
+4. **OpenFreeMap / OpenStreetMap** (ODbL / CC BY)
    - Style URL: `https://tiles.openfreemap.org/styles/liberty`
 
-**Required Footer Attribution:**
-`© OpenStreetMap contributors · OpenFreeMap · Data: Brønnøysundregistrene (NLOD), DiBK (CC BY 4.0), Kartverket (CC BY 4.0), Erik Bolstad (CC BY)`
+**Required Footer Attribution (using `meta.generatedAt` for DiBK sync date):**
+- Norwegian: `© OpenStreetMap-bidragsytere · OpenFreeMap · Data: Brønnøysundregistrene (NLOD), Kartverket (CC BY 4.0), Datakilde: DiBK (hentet DD.MM.ÅÅÅÅ)`
+- English: `© OpenStreetMap contributors · OpenFreeMap · Data: Brønnøysundregistrene (NLOD), Kartverket (CC BY 4.0), Source: DiBK (fetched YYYY-MM-DD)`
 
 ---
 
@@ -61,7 +60,7 @@ flowchart LR
     E["2. Brreg enheter\n(stream gzip)"] --> F
     D["DiBK API v2\n(Sentral godkjenning)"] --> M["Join, Filter Active\n& Deduplicate"]
     F --> M
-    G["Geonorge Atom CSV\n+ postnummer.csv"] --> GEO["Local Fast Geocoder\n(CRS -> WGS84)"]
+    G["Geonorge Matrikkelen CSV\n(streets + postnr centroids)"] --> GEO["Local Fast Geocoder\n(CRS -> WGS84)"]
     M --> GEO
     GEO --> OUT["contractors.<hash>.json\n+ meta.json (~1.2 MB Brotli)"]
   end
@@ -192,11 +191,11 @@ Keep an emitted unit only if:
 ### 5.4 Local Geocoding (`packages/etl/src/geocode.ts`)
 1. Fetch `https://nedlasting.geonorge.no/geonorge/ATOM-feeds/MatrikkelenAdresse_AtomFeedCSV.xml`, locate the national (`Hele landet`) CSV ZIP enclosure link, download and stream-parse it (caching in `packages/etl/.cache/` during local runs).
 2. Inspect CRS column/header: if coordinates are UTM (`EPSG:25833`), convert to WGS84 (`EPSG:4326`) with `proj4`. Validate all coordinates fall within Norway's bounding box (`lat: 57.5–71.5`, `lon: 4.0–31.5`).
-3. Normalize Norwegian addresses (UTF-8 `æ/ø/å`, lowercase, collapse whitespace, strip apartment codes like `H0101`/`U0102`, normalize `veien`/`vegen`, `gate`/`gata`).
+3. Normalize Norwegian addresses (UTF-8 `æ/ø/å`, lowercase, collapse whitespace, strip apartment codes like `H0101`/`U0102`, normalize `veien`/`vegen`, `gate`/`gata`), and simultaneously accumulate `(latSum, lonSum, count)` per `postnummer` to derive Kartverket-based postal-code centroids.
 4. Lookup cascade:
    - **Exact:** `postnummer|street|husnummer|bokstav` → `FLAG_APPROX_COORDS` unset.
    - **Street midpoint:** `postnummer|street` → `FLAG_APPROX_COORDS` set.
-   - **Postal centroid:** `postnummer` from Erik Bolstad's `postnummer.csv` → `FLAG_APPROX_COORDS` set.
+   - **Postal centroid:** computed `postnummer` centroid from Matrikkelen Adresse CSV → `FLAG_APPROX_COORDS` set.
    - Drop rows with unresolvable coordinates and log exact drop count.
 
 ### 5.5 Output & QA Logging (`packages/etl/src/pack.ts`)
@@ -242,9 +241,10 @@ Keep an emitted unit only if:
     - **Google Maps / Reviews**: `https://www.google.com/maps/search/?api=1&query={encodeURIComponent(name + ' ' + poststed)}`
     - **DiBK Registry** (if approved): `https://sgregister.dibk.no/enterprises/{sgOrgnr}`
 
-### 6.5 URL State Sync (`hooks/useUrlState.ts`)
+### 6.5 URL State Sync & Footer Attribution (`hooks/useUrlState.ts`)
 - Syncs `lat`, `lng`, `z`, `cat`, `sg`, `org` with `window.location.search`.
 - Uses `history.replaceState` on map pan/zoom/filter changes and `history.pushState` when selecting/closing a contractor so browser Back closes the drawer naturally.
+- Footer attribution bar dynamically formats the DiBK sync date from `meta.generatedAt` (e.g., `Datakilde: DiBK (hentet DD.MM.ÅÅÅÅ)` / `Source: DiBK (fetched YYYY-MM-DD)`) alongside OpenStreetMap/OpenFreeMap, Brønnøysundregistrene (NLOD), and Kartverket (CC BY 4.0) credits.
 
 ---
 
@@ -268,7 +268,7 @@ File: `.github/workflows/sync-data.yml`
 
 ## 8. Swarm Execution Plan (How to Run `/swarm`)
 
-When starting implementation in a new `/swarm` session:
+When starting implementation in a new `/swarm` session (note: `modern-web-guidance` skill and `Context7` MCP are installed for frontend accessibility/CSS and up-to-date MapLibre/Vite/React docs):
 
 ### Stage 0 — Coordinator Foundation (Sequential, ~5 min)
 Coordinator scaffolds the shared workspace before spawning workers:
@@ -280,7 +280,7 @@ Coordinator scaffolds the shared workspace before spawning workers:
 Spawn 4 workers with disjoint file ownership:
 
 1. **`etl`** — Owns `packages/etl/**`
-   - Implement `brreg.ts` (2-pass streaming `underenheter` → `enheter`), `dibk.ts`, `geocode.ts` (Geonorge Atom CSV + `proj4` + `postnummer.csv`), `pack.ts`, `index.ts`.
+   - Implement `brreg.ts` (2-pass streaming `underenheter` → `enheter`), `dibk.ts`, `geocode.ts` (Geonorge Atom CSV + `proj4` + computed `postnummer` centroids), `pack.ts`, `index.ts`.
    - Unit tests with mocked gzip JSON & CSV streams verifying holding-company parent inheritance, active filter, CRS conversion, and columnar output.
 2. **`map-ui`** — Owns `apps/web/src/workers/**`, `apps/web/src/components/MapView.tsx`, `apps/web/src/components/OverlapPopover.tsx`, `apps/web/src/hooks/useUrlState.ts`
    - Implement Web Worker `supercluster` + MapLibre GL JS `liberty` view, dynamic category colors, SG gold rings, overlap popover at `maxZoom`, and URL sync.
@@ -303,5 +303,5 @@ Spawn 4 workers with disjoint file ownership:
 - [ ] **Holding-company parents preserved:** `underenheter` streamed before `enheter` so `neededParentOrgnrs` keeps non-construction parent entities.
 - [ ] **CRS sanity check:** Verify Geonorge CSV coordinates are transformed to WGS84 (`lat` ~57.5–71.5, `lon` ~4.0–31.5) — caught early by bounding-box assertion.
 - [ ] **Stacked pins accessible:** Clicking multiple firms at the same address/centroid opens `OverlapPopover` cleanly.
-- [ ] **DiBK resilience:**etl handles `429` backoff; frontend renders baked `sgSummary` cleanly without requiring live DiBK CORS calls.
+- [ ] **DiBK resilience & attribution:** ETL handles `429` backoff; frontend renders baked `sgSummary` cleanly without requiring live DiBK CORS calls, and footer renders `Datakilde: DiBK (hentet DD.MM.ÅÅÅÅ)` from `meta.generatedAt`.
 - [ ] **GitHub Pages relative paths:** `vite.config.ts` sets `base: '/norsk-entreprenor-kart/'` and fetches `./data/meta.json` using `import.meta.env.BASE_URL`.
