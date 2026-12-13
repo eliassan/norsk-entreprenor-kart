@@ -6,7 +6,12 @@ import maplibregl, {
   type MapGeoJSONFeature,
   type MapMouseEvent,
 } from 'maplibre-gl';
-import { CATEGORIES, type ContractorRecord } from '@norsk-entreprenor-kart/shared';
+import {
+  CATEGORIES,
+  CATEGORY_BY_ID,
+  type CategoryId,
+  type ContractorRecord,
+} from '@norsk-entreprenor-kart/shared';
 import type { MapViewProps, MapViewport, WorkerResponse } from '../types/contracts.ts';
 import { OverlapPopover } from './OverlapPopover.tsx';
 
@@ -15,6 +20,7 @@ const SOURCE_ID = 'contractors';
 const CLUSTERS_LAYER_ID = 'clusters';
 const CLUSTER_COUNT_LAYER_ID = 'cluster-count';
 const UNCLUSTERED_LAYER_ID = 'unclustered-point';
+const UNCLUSTERED_LABEL_LAYER_ID = 'unclustered-point-label';
 const SELECTED_RING_LAYER_ID = 'selected-point-ring';
 
 const EMPTY_FEATURE_COLLECTION: GeoJSON.FeatureCollection = {
@@ -38,6 +44,18 @@ type InternalWorkerResponse =
 interface OverlapState {
   contractors: ContractorRecord[];
   position: { x: number; y: number };
+}
+
+interface HoverState {
+  orgnr: string;
+  name: string;
+  cat: CategoryId;
+  emp: number;
+  isApproved: boolean;
+  sgMaxClass: 0 | 1 | 2 | 3;
+  extraCount: number;
+  x: number;
+  y: number;
 }
 
 function buildSelectedFilter(selectedOrgnr: string | null): FilterSpecification {
@@ -144,6 +162,10 @@ export function MapView({
   );
 
   const [overlapState, setOverlapState] = useState<OverlapState | null>(null);
+  const overlapOpenRef = useRef(false);
+  overlapOpenRef.current = overlapState !== null;
+
+  const [hoverState, setHoverState] = useState<HoverState | null>(null);
 
   const nextRequestId = useCallback(() => {
     nextRequestIdRef.current += 1;
@@ -321,11 +343,42 @@ export function MapView({
         );
       }
 
+      if (!map.getLayer(UNCLUSTERED_LABEL_LAYER_ID)) {
+        map.addLayer(
+          {
+            id: UNCLUSTERED_LABEL_LAYER_ID,
+            type: 'symbol',
+            source: SOURCE_ID,
+            minzoom: 13,
+            filter: ['!', ['has', 'point_count']],
+            layout: {
+              'text-field': ['get', 'name'],
+              'text-font': ['Noto Sans Regular'],
+              'text-size': ['interpolate', ['linear'], ['zoom'], 13, 10.5, 16, 12],
+              'text-variable-anchor': ['top', 'bottom', 'left', 'right'],
+              'text-radial-offset': 0.85,
+              'text-max-width': 11,
+              'text-allow-overlap': false,
+              'text-ignore-placement': false,
+              'symbol-sort-key': ['get', 'labelPriority'],
+            },
+            paint: {
+              'text-color': '#1e293b',
+              'text-halo-color': 'rgba(255, 255, 255, 0.92)',
+              'text-halo-width': 1.5,
+              'text-halo-blur': 0.5,
+            },
+          },
+          beforeId
+        );
+      }
+
       requestClusters();
     };
 
     const handleMoveStart = () => {
       setOverlapState(null);
+      setHoverState(null);
     };
 
     const handleMoveEnd = () => {
@@ -350,9 +403,73 @@ export function MapView({
       map.getCanvas().style.cursor = '';
     };
 
+    const handlePointHover = (
+      event: MapMouseEvent & { features?: MapGeoJSONFeature[] }
+    ) => {
+      setPointer();
+      const origEvent = event.originalEvent as PointerEvent | undefined;
+      if (origEvent?.pointerType === 'touch') {
+        return;
+      }
+      if (overlapOpenRef.current) {
+        setHoverState(null);
+        return;
+      }
+
+      const feature = event.features?.[0];
+      const props = feature?.properties;
+      if (!props) return;
+
+      const orgnr = String(props.orgnr ?? '');
+      const name = String(props.name ?? '');
+      if (!orgnr || !name) return;
+
+      const rawCat = Number(props.cat);
+      const cat = (rawCat in CATEGORY_BY_ID ? rawCat : 0) as CategoryId;
+      const emp = Math.max(0, Number(props.emp ?? 0) || 0);
+      const isApproved = props.isApproved === true || props.isApproved === 'true';
+      const rawSg = Number(props.sgMaxClass ?? 0);
+      const sgMaxClass = (
+        rawSg === 1 || rawSg === 2 || rawSg === 3 ? rawSg : 0
+      ) as 0 | 1 | 2 | 3;
+
+      const nearbyPoints = map.getLayer(UNCLUSTERED_LAYER_ID)
+        ? map.queryRenderedFeatures(
+            [
+              [event.point.x - 6, event.point.y - 6],
+              [event.point.x + 6, event.point.y + 6],
+            ],
+            { layers: [UNCLUSTERED_LAYER_ID] }
+          )
+        : [];
+      const distinctOrgnrs = new Set<string>([orgnr]);
+      for (const hit of nearbyPoints) {
+        const hitOrgnr = String(hit.properties?.orgnr ?? '');
+        if (hitOrgnr) distinctOrgnrs.add(hitOrgnr);
+      }
+
+      setHoverState({
+        orgnr,
+        name,
+        cat,
+        emp,
+        isApproved,
+        sgMaxClass,
+        extraCount: Math.max(0, distinctOrgnrs.size - 1),
+        x: event.point.x,
+        y: event.point.y,
+      });
+    };
+
+    const handlePointLeave = () => {
+      clearPointer();
+      setHoverState(null);
+    };
+
     const handleClick = (event: MapMouseEvent) => {
       const currentWorker = workerRef.current;
       if (!currentWorker) return;
+      setHoverState(null);
 
       const clusterHits = map.getLayer(CLUSTERS_LAYER_ID)
         ? map.queryRenderedFeatures(event.point, { layers: [CLUSTERS_LAYER_ID] })
@@ -383,7 +500,7 @@ export function MapView({
         return;
       }
 
-      const pointHits = map.getLayer(UNCLUSTERED_LAYER_ID)
+      let pointHits = map.getLayer(UNCLUSTERED_LAYER_ID)
         ? map.queryRenderedFeatures(
             [
               [event.point.x - 6, event.point.y - 6],
@@ -392,6 +509,12 @@ export function MapView({
             { layers: [UNCLUSTERED_LAYER_ID] }
           )
         : [];
+
+      if (pointHits.length === 0 && map.getLayer(UNCLUSTERED_LABEL_LAYER_ID)) {
+        pointHits = map.queryRenderedFeatures(event.point, {
+          layers: [UNCLUSTERED_LABEL_LAYER_ID],
+        });
+      }
 
       if (pointHits.length > 0) {
         const seenOrgnr = new Set<string>();
@@ -430,8 +553,10 @@ export function MapView({
     map.on('click', handleClick);
     map.on('mouseenter', CLUSTERS_LAYER_ID, setPointer);
     map.on('mouseleave', CLUSTERS_LAYER_ID, clearPointer);
-    map.on('mouseenter', UNCLUSTERED_LAYER_ID, setPointer);
-    map.on('mouseleave', UNCLUSTERED_LAYER_ID, clearPointer);
+    map.on('mousemove', UNCLUSTERED_LAYER_ID, handlePointHover);
+    map.on('mouseleave', UNCLUSTERED_LAYER_ID, handlePointLeave);
+    map.on('mousemove', UNCLUSTERED_LABEL_LAYER_ID, handlePointHover);
+    map.on('mouseleave', UNCLUSTERED_LABEL_LAYER_ID, handlePointLeave);
 
     return () => {
       map.off('load', handleLoad);
@@ -440,8 +565,10 @@ export function MapView({
       map.off('click', handleClick);
       map.off('mouseenter', CLUSTERS_LAYER_ID, setPointer);
       map.off('mouseleave', CLUSTERS_LAYER_ID, clearPointer);
-      map.off('mouseenter', UNCLUSTERED_LAYER_ID, setPointer);
-      map.off('mouseleave', UNCLUSTERED_LAYER_ID, clearPointer);
+      map.off('mousemove', UNCLUSTERED_LAYER_ID, handlePointHover);
+      map.off('mouseleave', UNCLUSTERED_LAYER_ID, handlePointLeave);
+      map.off('mousemove', UNCLUSTERED_LABEL_LAYER_ID, handlePointHover);
+      map.off('mouseleave', UNCLUSTERED_LABEL_LAYER_ID, handlePointLeave);
       mapLoadedRef.current = false;
       map.remove();
       mapRef.current = null;
@@ -460,6 +587,7 @@ export function MapView({
         case 'READY': {
           onFilteredCountChangeRef.current?.(msg.filteredCount);
           setOverlapState(null);
+          setHoverState(null);
           requestClusters();
           break;
         }
@@ -467,6 +595,7 @@ export function MapView({
         case 'FILTERED': {
           onFilteredCountChangeRef.current?.(msg.filteredCount);
           setOverlapState(null);
+          setHoverState(null);
           requestClusters();
           break;
         }
@@ -596,6 +725,7 @@ export function MapView({
     if (!map || !flyToTarget) return;
 
     setOverlapState(null);
+    setHoverState(null);
     map.flyTo({
       center: [flyToTarget.lng, flyToTarget.lat],
       zoom: flyToTarget.zoom,
@@ -606,6 +736,15 @@ export function MapView({
   const mapAriaLabel =
     lang === 'en' ? 'Interactive contractor map' : 'Interaktivt entreprenørkart';
 
+  const hoverCategory = hoverState ? CATEGORY_BY_ID[hoverState.cat] : null;
+  const containerWidth =
+    containerRef.current?.clientWidth ??
+    (typeof window !== 'undefined' ? window.innerWidth : 1024);
+  const hoverLeft = hoverState
+    ? Math.min(Math.max(hoverState.x, 148), Math.max(148, containerWidth - 148))
+    : 0;
+  const hoverFlipBelow = hoverState ? hoverState.y < 110 : false;
+
   return (
     <div className="relative h-full w-full">
       <div
@@ -614,6 +753,55 @@ export function MapView({
         aria-label={mapAriaLabel}
         className="h-full w-full [&_.maplibregl-ctrl-bottom-right]:mb-8"
       />
+      {hoverState && !overlapState && hoverCategory && (
+        <div
+          role="tooltip"
+          style={{
+            left: `${hoverLeft}px`,
+            top: `${hoverFlipBelow ? hoverState.y + 16 : hoverState.y - 14}px`,
+            transform: hoverFlipBelow
+              ? 'translate(-50%, 0)'
+              : 'translate(-50%, -100%)',
+          }}
+          className="pointer-events-none absolute z-20 w-max max-w-[270px] rounded-xl border border-slate-200/90 bg-white/95 px-3 py-2 shadow-lg backdrop-blur-md"
+        >
+          <p className="truncate text-xs font-semibold text-slate-900">
+            {hoverState.name}
+          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-600">
+            <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
+              <span
+                className="inline-block h-2 w-2 shrink-0 rounded-full"
+                style={{ backgroundColor: hoverCategory.color }}
+                aria-hidden="true"
+              />
+              {hoverCategory.label[lang]}
+            </span>
+            {hoverState.emp > 0 && (
+              <span>
+                · {hoverState.emp} {lang === 'en' ? 'emp.' : 'ans.'}
+              </span>
+            )}
+          </div>
+          {(hoverState.isApproved || hoverState.extraCount > 0) && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              {hoverState.isApproved && (
+                <span className="inline-flex items-center rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 ring-1 ring-amber-300/70">
+                  Sentral godkjenning
+                  {hoverState.sgMaxClass > 0 ? ` · tk ${hoverState.sgMaxClass}` : ''}
+                </span>
+              )}
+              {hoverState.extraCount > 0 && (
+                <span className="text-[10px] font-medium text-slate-500">
+                  {lang === 'en'
+                    ? `+${hoverState.extraCount} more here`
+                    : `+${hoverState.extraCount} flere her`}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+      )}
       {overlapState && (
         <OverlapPopover
           contractors={overlapState.contractors}

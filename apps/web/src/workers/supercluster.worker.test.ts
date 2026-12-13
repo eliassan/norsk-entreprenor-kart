@@ -78,5 +78,29 @@ describe('supercluster.worker', () => {
     const hits = searchRes.hits as Array<{ orgnr: string }>;
     expect(hits.length).toBeGreaterThanOrEqual(1);
     expect(hits[0].orgnr).toBe(dataset.orgnr[0]);
+
+    // Verify unclustered point features at high zoom carry enriched label/hover metadata
+    const zoomedOut = send({
+      type: 'GET_CLUSTERS',
+      requestId: 5,
+      bbox: [5.2, 60.2, 5.5, 60.5],
+      zoom: 17,
+    });
+    const zoomedFeatures = zoomedOut.features as Array<{
+      properties: {
+        cluster?: boolean;
+        name?: string;
+        emp?: number;
+        sgMaxClass?: number;
+        labelPriority?: number;
+      };
+    }>;
+    const singlePoint = zoomedFeatures.find((f) => !f.properties.cluster);
+    expect(singlePoint).toBeDefined();
+    expect(typeof singlePoint!.properties.name).toBe('string');
+    expect(singlePoint!.properties.name!.length).toBeGreaterThan(0);
+    expect(typeof singlePoint!.properties.emp).toBe('number');
+    expect([0, 1, 2, 3]).toContain(singlePoint!.properties.sgMaxClass);
+    expect(typeof singlePoint!.properties.labelPriority).toBe('number');
   });
 });

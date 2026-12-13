@@ -1,6 +1,7 @@
 import Supercluster from 'supercluster';
 import {
   FLAG_SENTRAL_GODKJENNING,
+  getSgSummary,
   hasFlag,
   unpackContractor,
   type CategoryId,
@@ -41,7 +42,7 @@ function buildClusterIndex(): number {
   }
 
   const features: Array<Supercluster.PointFeature<PointFeatureProperties>> = [];
-  const { count, latE5, lonE5, orgnr, cat, flags } = dataset;
+  const { count, latE5, lonE5, orgnr, name, cat, flags, emp } = dataset;
 
   for (let i = 0; i < count; i++) {
     const rowCat = cat[i];
@@ -52,6 +53,14 @@ function buildClusterIndex(): number {
     if (activeSgOnly && !isApproved) {
       continue;
     }
+
+    const rowEmp = emp[i] ?? 0;
+    const sgMaxClass: 0 | 1 | 2 | 3 = isApproved
+      ? (getSgSummary(dataset, i)?.maxClass ?? 0)
+      : 0;
+    const labelPriority = -(
+      (isApproved ? 100_000 : 0) + Math.min(rowEmp, 99_999)
+    );
 
     features.push({
       type: 'Feature',
@@ -64,8 +73,12 @@ function buildClusterIndex(): number {
         cluster: false,
         index: i,
         orgnr: orgnr[i],
+        name: name[i] ?? '',
         cat: rowCat,
+        emp: rowEmp,
         isApproved,
+        sgMaxClass,
+        labelPriority,
       },
     });
   }

@@ -95,8 +95,12 @@ export interface PointFeatureProperties {
   cluster: false;
   index: number;
   orgnr: string;
+  name: string;
   cat: CategoryId;
+  emp: number;
   isApproved: boolean;
+  sgMaxClass: 0 | 1 | 2 | 3;
+  labelPriority: number;
 }
 
 export interface MapClusterFeature {
