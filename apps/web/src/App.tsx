@@ -381,70 +381,69 @@ export default function App() {
           onFilteredCountChange={setFilteredCount}
         />
 
-        <div className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-between p-3 sm:p-4">
-          <div className="flex flex-wrap items-start justify-between gap-2 sm:flex-nowrap sm:gap-3">
-            <div className="pointer-events-auto min-w-0 w-full sm:w-auto sm:flex-1 sm:max-w-2xl">
-              <SearchFilterBar
-                lang={lang}
-                categories={urlState.categories}
-                sgOnly={urlState.sgOnly}
-                filteredCount={filteredCount}
-                totalCount={totalCount}
-                onToggleCategory={handleToggleCategory}
-                onClearCategories={handleClearCategories}
-                onToggleSgOnly={handleToggleSgOnly}
-                onLocalSearch={handleLocalSearch}
-                onSelectPlace={handleSelectPlace}
-                onSelectLocalHit={handleSelectLocalHit}
-                onLocateMe={handleLocateMe}
-              />
-            </div>
+        <div className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-between p-2.5 sm:p-4">
+          <div className="pointer-events-none min-w-0 w-full">
+            <SearchFilterBar
+              lang={lang}
+              categories={urlState.categories}
+              sgOnly={urlState.sgOnly}
+              filteredCount={filteredCount}
+              totalCount={totalCount}
+              onToggleCategory={handleToggleCategory}
+              onClearCategories={handleClearCategories}
+              onToggleSgOnly={handleToggleSgOnly}
+              onLocalSearch={handleLocalSearch}
+              onSelectPlace={handleSelectPlace}
+              onSelectLocalHit={handleSelectLocalHit}
+              onLocateMe={handleLocateMe}
+              topRightSlot={
+                <>
+                  <div
+                    role="group"
+                    aria-label={lang === 'no' ? 'Språk' : 'Language'}
+                    className="inline-flex items-center rounded-full bg-white/95 p-0.5 shadow-md ring-1 ring-slate-900/10 backdrop-blur-sm"
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={lang === 'no'}
+                      onClick={() => handleLanguageChange('no')}
+                      className={`min-h-8 rounded-full px-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 sm:px-2.5 ${
+                        lang === 'no'
+                          ? 'bg-slate-900 text-white'
+                          : 'text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      NO
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={lang === 'en'}
+                      onClick={() => handleLanguageChange('en')}
+                      className={`min-h-8 rounded-full px-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 sm:px-2.5 ${
+                        lang === 'en'
+                          ? 'bg-slate-900 text-white'
+                          : 'text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      EN
+                    </button>
+                  </div>
 
-            <div className="pointer-events-auto flex shrink-0 items-center gap-2 self-end sm:self-start">
-              <div
-                role="group"
-                aria-label={lang === 'no' ? 'Språk' : 'Language'}
-                className="inline-flex items-center rounded-full bg-white/95 p-0.5 shadow-md ring-1 ring-slate-900/10 backdrop-blur-sm"
-              >
-                <button
-                  type="button"
-                  aria-pressed={lang === 'no'}
-                  onClick={() => handleLanguageChange('no')}
-                  className={`min-h-8 rounded-full px-2.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
-                    lang === 'no'
-                      ? 'bg-slate-900 text-white'
-                      : 'text-slate-700 hover:bg-slate-100'
-                  }`}
-                >
-                  NO
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={lang === 'en'}
-                  onClick={() => handleLanguageChange('en')}
-                  className={`min-h-8 rounded-full px-2.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
-                    lang === 'en'
-                      ? 'bg-slate-900 text-white'
-                      : 'text-slate-700 hover:bg-slate-100'
-                  }`}
-                >
-                  EN
-                </button>
-              </div>
-
-              <button
-                type="button"
-                aria-expanded={shortlistOpen}
-                onClick={() => setShortlistOpen((prev) => !prev)}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white/95 px-3.5 py-1.5 text-xs font-semibold text-slate-800 shadow-md ring-1 ring-slate-900/10 backdrop-blur-sm transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
-              >
-                <Bookmark className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
-                <span>{lang === 'no' ? 'Lagret' : 'Shortlist'}</span>
-                <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-slate-900 px-1.5 py-0.5 text-[11px] font-bold text-white">
-                  {shortlistOrgnrs.length}
-                </span>
-              </button>
-            </div>
+                  <button
+                    type="button"
+                    aria-expanded={shortlistOpen}
+                    onClick={() => setShortlistOpen((prev) => !prev)}
+                    className="inline-flex min-h-9 items-center gap-1 rounded-full bg-white/95 px-2.5 py-1.5 text-xs font-semibold text-slate-800 shadow-md ring-1 ring-slate-900/10 backdrop-blur-sm transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 sm:gap-1.5 sm:px-3.5"
+                  >
+                    <Bookmark className="h-3.5 w-3.5 shrink-0 text-amber-500" aria-hidden="true" />
+                    <span>{lang === 'no' ? 'Lagret' : 'Shortlist'}</span>
+                    <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-slate-900 px-1.5 py-0.5 text-[11px] font-bold text-white">
+                      {shortlistOrgnrs.length}
+                    </span>
+                  </button>
+                </>
+              }
+            />
           </div>
 
           <div className="flex flex-col items-center gap-2">

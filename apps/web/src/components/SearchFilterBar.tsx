@@ -28,6 +28,7 @@ export function SearchFilterBar({
   onSelectPlace,
   onSelectLocalHit,
   onLocateMe,
+  topRightSlot,
 }: SearchFilterBarProps) {
   const t = getMessages(lang);
   const inputId = useId();
@@ -205,84 +206,92 @@ export function SearchFilterBar({
   return (
     <div
       ref={rootRef}
-      className="flex w-full max-w-[calc(100vw-1.5rem)] flex-col gap-2 sm:w-[440px]"
+      className="pointer-events-none flex w-full flex-col items-start gap-2"
     >
-      {/* Search row + Near me button */}
-      <div className="relative flex items-center gap-1.5">
-        <div className="relative flex flex-1 items-center rounded-xl border border-slate-200/90 bg-white/95 shadow-lg shadow-slate-900/10 backdrop-blur-md focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20">
-          <Search
-            className="pointer-events-none ml-3 h-4 w-4 shrink-0 text-slate-400"
-            aria-hidden="true"
-          />
-          <label htmlFor={inputId} className="sr-only">
-            {t.search.inputLabel}
-          </label>
-          <input
-            ref={inputRef}
-            id={inputId}
-            type="text"
-            role="combobox"
-            aria-expanded={showDropdown}
-            aria-controls={listboxId}
-            aria-autocomplete="list"
-            aria-activedescendant={activeDescendantId}
-            aria-haspopup="listbox"
-            autoComplete="off"
-            spellCheck={false}
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setIsOpen(true);
-            }}
-            onFocus={() => {
-              if (query.trim().length >= 2) {
-                setIsOpen(true);
-              }
-            }}
-            onKeyDown={handleKeyDown}
-            placeholder={t.search.placeholder}
-            className="min-h-10 w-full bg-transparent px-2.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
-          />
-          {isSearching && (
-            <Loader2
-              className="mr-2 h-4 w-4 shrink-0 animate-spin text-slate-400"
+      {/* Row 1: Search + Near me (left) and Language + Shortlist slot (right), always one line */}
+      <div className="relative z-20 flex w-full flex-nowrap items-center justify-between gap-1.5 sm:gap-2">
+        <div className="pointer-events-auto flex min-w-0 flex-1 max-w-[440px] items-center gap-1.5">
+          <div className="relative flex min-w-0 flex-1 items-center rounded-xl border border-slate-200/90 bg-white/95 shadow-lg shadow-slate-900/10 backdrop-blur-md focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20">
+            <Search
+              className="pointer-events-none ml-2.5 h-4 w-4 shrink-0 text-slate-400 sm:ml-3"
               aria-hidden="true"
             />
-          )}
-          {query.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                setQuery('');
-                setLocalHits([]);
-                setPlaceHits([]);
-                setIsOpen(false);
-                setActiveIndex(-1);
-                inputRef.current?.focus();
+            <label htmlFor={inputId} className="sr-only">
+              {t.search.inputLabel}
+            </label>
+            <input
+              ref={inputRef}
+              id={inputId}
+              type="text"
+              role="combobox"
+              aria-expanded={showDropdown}
+              aria-controls={listboxId}
+              aria-autocomplete="list"
+              aria-activedescendant={activeDescendantId}
+              aria-haspopup="listbox"
+              autoComplete="off"
+              spellCheck={false}
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setIsOpen(true);
               }}
-              aria-label={t.search.clearSearch}
-              className="mr-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-blue-600"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-          )}
+              onFocus={() => {
+                if (query.trim().length >= 2) {
+                  setIsOpen(true);
+                }
+              }}
+              onKeyDown={handleKeyDown}
+              placeholder={t.search.placeholder}
+              className="min-h-10 min-w-0 w-full bg-transparent px-1.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none sm:px-2.5"
+            />
+            {isSearching && (
+              <Loader2
+                className="mr-2 h-4 w-4 shrink-0 animate-spin text-slate-400"
+                aria-hidden="true"
+              />
+            )}
+            {query.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery('');
+                  setLocalHits([]);
+                  setPlaceHits([]);
+                  setIsOpen(false);
+                  setActiveIndex(-1);
+                  inputRef.current?.focus();
+                }}
+                aria-label={t.search.clearSearch}
+                className="mr-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-blue-600 sm:mr-1.5"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={handleLocateMe}
+            disabled={locating}
+            aria-label={locating ? t.search.nearMeLoading : t.search.nearMe}
+            title={t.search.nearMe}
+            className="flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white/95 px-2.5 py-2 text-xs font-medium text-slate-700 shadow-lg shadow-slate-900/10 backdrop-blur-md transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-60 min-[480px]:px-3"
+          >
+            {locating ? (
+              <Loader2 className="h-4 w-4 animate-spin text-blue-600" aria-hidden="true" />
+            ) : (
+              <LocateFixed className="h-4 w-4 text-blue-600" aria-hidden="true" />
+            )}
+            <span className="hidden min-[480px]:inline">{t.search.nearMe}</span>
+          </button>
         </div>
 
-        <button
-          type="button"
-          onClick={handleLocateMe}
-          disabled={locating}
-          aria-label={locating ? t.search.nearMeLoading : t.search.nearMe}
-          title={t.search.nearMe}
-          className="flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white/95 px-3 py-2 text-xs font-medium text-slate-700 shadow-lg shadow-slate-900/10 backdrop-blur-md transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-60"
-        >
-          {locating ? (
-            <Loader2 className="h-4 w-4 animate-spin text-blue-600" aria-hidden="true" />
-          ) : (
-            <LocateFixed className="h-4 w-4 text-blue-600" aria-hidden="true" />
-          )}
-          <span className="hidden sm:inline">{t.search.nearMe}</span>
-        </button>
+        {topRightSlot && (
+          <div className="pointer-events-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {topRightSlot}
+          </div>
+        )}
 
         {/* Grouped autocomplete dropdown */}
         {showDropdown && (
@@ -290,7 +299,7 @@ export function SearchFilterBar({
             id={listboxId}
             role="listbox"
             aria-label={t.search.inputLabel}
-            className="absolute top-full right-0 left-0 z-30 mt-1.5 max-h-80 overflow-y-auto rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl shadow-slate-900/15"
+            className="pointer-events-auto absolute top-full right-0 left-0 z-30 mt-1.5 max-h-80 overflow-y-auto rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl shadow-slate-900/15 min-[480px]:right-auto min-[480px]:w-full min-[480px]:max-w-[440px]"
           >
             {isSearching && flatItems.length === 0 && (
               <div className="px-3.5 py-2.5 text-xs text-slate-500">{t.search.searching}</div>
@@ -418,7 +427,7 @@ export function SearchFilterBar({
         <div
           role="status"
           aria-live="polite"
-          className="flex items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50/95 px-3 py-1.5 text-xs text-red-800 shadow-sm backdrop-blur-sm"
+          className="pointer-events-auto flex w-full max-w-[440px] items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50/95 px-3 py-1.5 text-xs text-red-800 shadow-sm backdrop-blur-sm"
         >
           <span>{geoError}</span>
           <button
@@ -436,7 +445,7 @@ export function SearchFilterBar({
       <div
         role="group"
         aria-label={t.search.categoryFilterLabel}
-        className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="pointer-events-auto flex w-fit max-w-full items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         <button
           type="button"
@@ -477,7 +486,7 @@ export function SearchFilterBar({
       </div>
 
       {/* Sentral godkjenning switch + live contractor count */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="pointer-events-auto flex w-fit max-w-full flex-wrap items-center gap-2">
         <button
           type="button"
           role="switch"

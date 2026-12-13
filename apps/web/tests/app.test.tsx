@@ -83,6 +83,7 @@ vi.mock('../src/components/SearchFilterBar.tsx', () => ({
       >
         Run Local Search
       </button>
+      {props.topRightSlot}
     </div>
   ),
 }));

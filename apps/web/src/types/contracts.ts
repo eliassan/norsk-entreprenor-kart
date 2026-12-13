@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { CategoryId, ContractorRecord, ContractorsDataset } from '@norsk-entreprenor-kart/shared';
 
 export type Language = 'no' | 'en';
@@ -156,6 +157,7 @@ export interface SearchFilterBarProps {
   onSelectPlace: (place: PlaceSearchResult) => void;
   onSelectLocalHit: (hit: LocalSearchHit) => void;
   onLocateMe: (coords: { lat: number; lng: number }) => void;
+  topRightSlot?: ReactNode;
 }
 
 export interface CompanyDrawerProps {
