@@ -1,0 +1,82 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ContractorsDataset } from '@norsk-entreprenor-kart/shared';
+import mockDataset from '../../public/data/mock-contractors.json';
+
+const postedMessages: unknown[] = [];
+
+vi.stubGlobal('postMessage', (msg: unknown) => {
+  postedMessages.push(msg);
+});
+
+await import('./supercluster.worker.ts');
+
+function send(data: unknown) {
+  postedMessages.length = 0;
+  self.onmessage?.({ data } as MessageEvent);
+  return postedMessages[postedMessages.length - 1] as Record<string, unknown>;
+}
+
+describe('supercluster.worker', () => {
+  const dataset = mockDataset as ContractorsDataset;
+
+  beforeEach(() => {
+    postedMessages.length = 0;
+  });
+
+  it('initializes, filters by category and sgOnly, and searches locally', () => {
+    const ready = send({ type: 'INIT', dataset });
+    expect(ready).toEqual({
+      type: 'READY',
+      totalCount: dataset.count,
+      filteredCount: dataset.count,
+    });
+
+    const filtered = send({
+      type: 'SET_FILTER',
+      categories: [0],
+      sgOnly: true,
+    });
+    expect(filtered.type).toBe('FILTERED');
+    expect(typeof filtered.filteredCount).toBe('number');
+    expect((filtered.filteredCount as number) > 0).toBe(true);
+    expect((filtered.filteredCount as number) < dataset.count).toBe(true);
+
+    // Reset filter and test clusters + leaves for overlapping mock pins
+    send({ type: 'SET_FILTER', categories: null, sgOnly: false });
+
+    const clusters = send({
+      type: 'GET_CLUSTERS',
+      requestId: 1,
+      bbox: [4.0, 57.5, 31.5, 71.5],
+      zoom: 5,
+    });
+    expect(clusters.type).toBe('CLUSTERS');
+    const features = clusters.features as Array<{
+      properties: { cluster?: boolean; cluster_id?: number };
+    }>;
+    expect(features.length).toBeGreaterThan(0);
+
+    const firstCluster = features.find((f) => f.properties.cluster);
+    expect(firstCluster).toBeDefined();
+    const clusterId = firstCluster!.properties.cluster_id!;
+
+    const exp = send({ type: 'GET_EXPANSION_ZOOM', requestId: 2, clusterId });
+    expect(exp.type).toBe('EXPANSION_ZOOM');
+    expect(typeof exp.zoom).toBe('number');
+
+    const leaves = send({ type: 'GET_LEAVES', requestId: 3, clusterId, limit: 10 });
+    expect(leaves.type).toBe('LEAVES');
+    expect((leaves.leaves as unknown[]).length).toBeGreaterThan(1);
+
+    const searchRes = send({
+      type: 'SEARCH',
+      requestId: 4,
+      query: dataset.orgnr[0],
+      limit: 8,
+    });
+    expect(searchRes.type).toBe('SEARCH_RESULTS');
+    const hits = searchRes.hits as Array<{ orgnr: string }>;
+    expect(hits.length).toBeGreaterThanOrEqual(1);
+    expect(hits[0].orgnr).toBe(dataset.orgnr[0]);
+  });
+});

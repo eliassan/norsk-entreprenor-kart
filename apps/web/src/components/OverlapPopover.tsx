@@ -1,5 +1,197 @@
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Award, MapPin, Users, X } from 'lucide-react';
+import { CATEGORY_BY_ID } from '@norsk-entreprenor-kart/shared';
 import type { OverlapPopoverProps } from '../types/contracts.ts';
 
-export function OverlapPopover(_props: OverlapPopoverProps) {
-  return null;
+const VIEWPORT_MARGIN = 12;
+const PIN_OFFSET = 14;
+const FALLBACK_WIDTH = 304;
+const FALLBACK_HEIGHT = 260;
+
+function clamp(value: number, min: number, max: number): number {
+  if (max < min) return min;
+  return Math.min(Math.max(value, min), max);
+}
+
+function computePosition(
+  anchor: { x: number; y: number },
+  width: number,
+  height: number
+): { left: number; top: number } {
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 1024;
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 768;
+
+  const left = clamp(
+    anchor.x - width / 2,
+    VIEWPORT_MARGIN,
+    vw - width - VIEWPORT_MARGIN
+  );
+
+  const fitsBelow = anchor.y + PIN_OFFSET + height <= vh - VIEWPORT_MARGIN;
+  const preferredTop = fitsBelow
+    ? anchor.y + PIN_OFFSET
+    : anchor.y - height - PIN_OFFSET;
+
+  const top = clamp(
+    preferredTop,
+    VIEWPORT_MARGIN,
+    vh - height - VIEWPORT_MARGIN
+  );
+
+  return { left, top };
+}
+
+export function OverlapPopover({
+  contractors,
+  position,
+  lang,
+  onSelect,
+  onClose,
+}: OverlapPopoverProps) {
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+  const titleId = useId();
+
+  const [coords, setCoords] = useState<{ left: number; top: number }>(() =>
+    computePosition(position, FALLBACK_WIDTH, FALLBACK_HEIGHT)
+  );
+
+  useLayoutEffect(() => {
+    const updatePosition = () => {
+      const el = popoverRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      setCoords(
+        computePosition(
+          position,
+          rect.width || FALLBACK_WIDTH,
+          rect.height || FALLBACK_HEIGHT
+        )
+      );
+    };
+
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    return () => window.removeEventListener('resize', updatePosition);
+  }, [position, contractors.length]);
+
+  useEffect(() => {
+    popoverRef.current?.focus({ preventScroll: true });
+  }, [contractors]);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        onClose();
+      }
+    };
+
+    const handlePointerDown = (event: PointerEvent) => {
+      const el = popoverRef.current;
+      if (el && !el.contains(event.target as Node)) {
+        onClose();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('pointerdown', handlePointerDown);
+    };
+  }, [onClose]);
+
+  if (contractors.length === 0) {
+    return null;
+  }
+
+  const headingText =
+    lang === 'en'
+      ? `${contractors.length} contractors at this location`
+      : `${contractors.length} entreprenører på samme sted`;
+
+  const closeLabel = lang === 'en' ? 'Close list' : 'Lukk liste';
+
+  return (
+    <div
+      ref={popoverRef}
+      role="dialog"
+      aria-labelledby={titleId}
+      tabIndex={-1}
+      style={{ left: `${coords.left}px`, top: `${coords.top}px` }}
+      className="fixed z-30 w-[min(320px,calc(100vw-24px))] overflow-hidden rounded-xl border border-slate-200 bg-white/95 shadow-xl backdrop-blur-md focus:outline-none"
+    >
+      <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 bg-slate-50/90 px-3 py-2">
+        <h2 id={titleId} className="text-xs font-semibold text-slate-800">
+          {headingText}
+        </h2>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={closeLabel}
+          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600"
+        >
+          <X className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
+
+      <ul className="max-h-[min(280px,calc(100vh-88px))] divide-y divide-slate-100 overflow-y-auto">
+        {contractors.map((contractor) => {
+          const category = CATEGORY_BY_ID[contractor.cat];
+          const empText =
+            lang === 'en'
+              ? `${contractor.emp} emp.`
+              : `${contractor.emp} ans.`;
+          const sgText = contractor.sgSummary
+            ? `Sentral godkjenning · tk ${contractor.sgSummary.maxClass}`
+            : 'Sentral godkjenning';
+
+          return (
+            <li key={contractor.orgnr}>
+              <button
+                type="button"
+                onClick={() => {
+                  onSelect(contractor);
+                  onClose();
+                }}
+                className="flex w-full items-start gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-slate-50 focus-visible:bg-blue-50/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600"
+              >
+                <span
+                  aria-hidden="true"
+                  className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/10"
+                  style={{ backgroundColor: category.color }}
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-medium text-slate-900">
+                    {contractor.name}
+                  </div>
+                  <div className="mt-0.5 truncate text-xs text-slate-600">
+                    {category.label[lang]}
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-slate-500">
+                    {contractor.poststed && (
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <span>{contractor.poststed}</span>
+                      </span>
+                    )}
+                    <span className="inline-flex items-center gap-1">
+                      <Users className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span>{empText}</span>
+                    </span>
+                    {contractor.isApproved && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-1.5 py-0.5 font-medium text-amber-800">
+                        <Award className="h-3 w-3 shrink-0 text-amber-600" aria-hidden="true" />
+                        <span>{sgText}</span>
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
 }
