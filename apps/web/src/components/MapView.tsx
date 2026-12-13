@@ -49,7 +49,28 @@ function buildSelectedFilter(selectedOrgnr: string | null): FilterSpecification 
 }
 
 function buildSelectedRadius(selectedOrgnr: string | null): ExpressionSpecification {
-  return ['case', ['==', ['get', 'orgnr'], selectedOrgnr ?? ''], 9, 7];
+  return ['case', ['==', ['get', 'orgnr'], selectedOrgnr ?? ''], 9, 6.5];
+}
+
+function findPlaceLabelBeforeId(map: maplibregl.Map): string | undefined {
+  const layers = map.getStyle()?.layers;
+  if (!layers) return undefined;
+
+  const placeSymbol = layers.find(
+    (layer) =>
+      layer.type === 'symbol' &&
+      'source-layer' in layer &&
+      layer['source-layer'] === 'place'
+  );
+  if (placeSymbol) return placeSymbol.id;
+
+  const labelFallback = layers.find(
+    (layer) =>
+      layer.type === 'symbol' &&
+      (layer.id.startsWith('label_') ||
+        Boolean(layer.layout && 'text-field' in layer.layout))
+  );
+  return labelFallback?.id;
 }
 
 function roundViewport(vp: MapViewport): MapViewport {
@@ -181,6 +202,7 @@ export function MapView({
 
     const handleLoad = () => {
       mapLoadedRef.current = true;
+      const beforeId = findPlaceLabelBeforeId(map);
 
       if (!map.getSource(SOURCE_ID)) {
         map.addSource(SOURCE_ID, {
@@ -190,97 +212,113 @@ export function MapView({
       }
 
       if (!map.getLayer(CLUSTERS_LAYER_ID)) {
-        map.addLayer({
-          id: CLUSTERS_LAYER_ID,
-          type: 'circle',
-          source: SOURCE_ID,
-          filter: ['has', 'point_count'],
-          paint: {
-            'circle-color': [
-              'step',
-              ['get', 'point_count'],
-              '#3b82f6',
-              25,
-              '#2563eb',
-              100,
-              '#1d4ed8',
-              500,
-              '#1e3a8a',
-            ],
-            'circle-radius': [
-              'step',
-              ['get', 'point_count'],
-              16,
-              10,
-              20,
-              100,
-              25,
-              1000,
-              31,
-            ],
-            'circle-opacity': 0.92,
-            'circle-stroke-width': 2,
-            'circle-stroke-color': '#ffffff',
+        map.addLayer(
+          {
+            id: CLUSTERS_LAYER_ID,
+            type: 'circle',
+            source: SOURCE_ID,
+            filter: ['has', 'point_count'],
+            paint: {
+              'circle-color': [
+                'step',
+                ['get', 'point_count'],
+                '#3b82f6',
+                25,
+                '#2563eb',
+                100,
+                '#1d4ed8',
+                500,
+                '#1e3a8a',
+              ],
+              'circle-radius': [
+                'step',
+                ['get', 'point_count'],
+                13,
+                10,
+                16,
+                100,
+                20,
+                1000,
+                25,
+              ],
+              'circle-opacity': 0.68,
+              'circle-stroke-width': 2,
+              'circle-stroke-color': '#ffffff',
+              'circle-stroke-opacity': 0.9,
+            },
           },
-        });
+          beforeId
+        );
       }
 
       if (!map.getLayer(CLUSTER_COUNT_LAYER_ID)) {
-        map.addLayer({
-          id: CLUSTER_COUNT_LAYER_ID,
-          type: 'symbol',
-          source: SOURCE_ID,
-          filter: ['has', 'point_count'],
-          layout: {
-            'text-field': ['get', 'point_count_abbreviated'],
-            'text-font': ['Noto Sans Bold'],
-            'text-size': 12,
-            'text-allow-overlap': true,
+        map.addLayer(
+          {
+            id: CLUSTER_COUNT_LAYER_ID,
+            type: 'symbol',
+            source: SOURCE_ID,
+            filter: ['has', 'point_count'],
+            layout: {
+              'text-field': ['get', 'point_count_abbreviated'],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': 11,
+              'text-allow-overlap': true,
+            },
+            paint: {
+              'text-color': '#ffffff',
+              'text-halo-color': 'rgba(15, 23, 42, 0.55)',
+              'text-halo-width': 1,
+            },
           },
-          paint: {
-            'text-color': '#ffffff',
-          },
-        });
+          beforeId
+        );
       }
 
       if (!map.getLayer(SELECTED_RING_LAYER_ID)) {
-        map.addLayer({
-          id: SELECTED_RING_LAYER_ID,
-          type: 'circle',
-          source: SOURCE_ID,
-          filter: buildSelectedFilter(selectedOrgnrRef.current),
-          paint: {
-            'circle-radius': 13,
-            'circle-color': 'rgba(37, 99, 235, 0.2)',
-            'circle-stroke-width': 2.5,
-            'circle-stroke-color': '#0f172a',
+        map.addLayer(
+          {
+            id: SELECTED_RING_LAYER_ID,
+            type: 'circle',
+            source: SOURCE_ID,
+            filter: buildSelectedFilter(selectedOrgnrRef.current),
+            paint: {
+              'circle-radius': 13,
+              'circle-color': 'rgba(37, 99, 235, 0.2)',
+              'circle-stroke-width': 2.5,
+              'circle-stroke-color': '#0f172a',
+            },
           },
-        });
+          beforeId
+        );
       }
 
       if (!map.getLayer(UNCLUSTERED_LAYER_ID)) {
-        map.addLayer({
-          id: UNCLUSTERED_LAYER_ID,
-          type: 'circle',
-          source: SOURCE_ID,
-          filter: ['!', ['has', 'point_count']],
-          paint: {
-            'circle-color': CATEGORY_COLOR_EXPRESSION,
-            'circle-radius': buildSelectedRadius(selectedOrgnrRef.current),
-            'circle-stroke-width': [
-              'case',
-              ['boolean', ['get', 'isApproved'], false],
-              2.5,
-              1.5,
-            ],
-            'circle-stroke-color': [
-              'case',
-              ['boolean', ['get', 'isApproved'], false],
-              '#f59e0b',
-              '#ffffff',
-            ],
+        map.addLayer(
+          {
+            id: UNCLUSTERED_LAYER_ID,
+            type: 'circle',
+            source: SOURCE_ID,
+            filter: ['!', ['has', 'point_count']],
+            paint: {
+              'circle-color': CATEGORY_COLOR_EXPRESSION,
+              'circle-radius': buildSelectedRadius(selectedOrgnrRef.current),
+              'circle-opacity': 0.9,
+              'circle-stroke-width': [
+                'case',
+                ['boolean', ['get', 'isApproved'], false],
+                2.5,
+                1.5,
+              ],
+              'circle-stroke-color': [
+                'case',
+                ['boolean', ['get', 'isApproved'], false],
+                '#f59e0b',
+                '#ffffff',
+              ],
+            },
           },
-        });
+          beforeId
+        );
       }
 
       requestClusters();
