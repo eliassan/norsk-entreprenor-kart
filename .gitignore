@@ -1,0 +1,22 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+.vite/
+coverage/
+
+# Environment & logs
+.env
+.env.*
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# ETL caches & generated weekly production data (built in CI, never committed)
+packages/etl/.cache/
+apps/web/public/data/contractors.*.json
+apps/web/public/data/meta.json
+
+# Keep deterministic dev/test fixture tracked
+!apps/web/public/data/mock-contractors.json
