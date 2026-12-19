@@ -4,6 +4,7 @@ export const FLAG_SENTRAL_GODKJENNING = 1 << 0; // 1
 export const FLAG_MVA                 = 1 << 1; // 2
 export const FLAG_IS_BRANCH           = 1 << 2; // 4 (underenhet)
 export const FLAG_APPROX_COORDS       = 1 << 3; // 8 (street-midpoint or postnummer centroid)
+export const FLAG_IS_ENK              = 1 << 4; // 16 (Enkeltpersonforetak / sole proprietorship)
 
 export type CategoryId = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 
@@ -58,6 +59,7 @@ export interface ContractorRecord {
   isMva: boolean;
   isBranch: boolean;
   isApproxCoords: boolean;
+  isEnk: boolean;
 }
 
 /** Checks whether a specific bitmask flag is set on a contractor flags field. */
@@ -98,5 +100,6 @@ export function unpackContractor(dataset: ContractorsDataset, index: number): Co
     isMva: hasFlag(flags, FLAG_MVA),
     isBranch: hasFlag(flags, FLAG_IS_BRANCH),
     isApproxCoords: hasFlag(flags, FLAG_APPROX_COORDS),
+    isEnk: hasFlag(flags, FLAG_IS_ENK),
   };
 }

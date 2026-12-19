@@ -4,6 +4,7 @@ import { createGunzip } from 'node:zlib';
 import { streamArray } from 'stream-json/streamers/stream-array.js';
 import {
   FLAG_IS_BRANCH,
+  FLAG_IS_ENK,
   FLAG_MVA,
   FLAG_SENTRAL_GODKJENNING,
   mapNaceToCategory,
@@ -121,6 +122,7 @@ export interface BrregPipelineStats {
 export interface BrregFetchOptions {
   underenheterUrl?: string;
   enheterUrl?: string;
+  optOutOrgnrs?: ReadonlySet<string>;
   fetchImpl?: typeof fetch;
   logger?: (msg: string) => void;
 }
@@ -304,8 +306,9 @@ export async function streamEnheter(
     const orgnr = normalizeOrgnr(raw.organisasjonsnummer);
     if (!orgnr) return;
 
+    const orgForm = normalizeOrgForm(raw.organisasjonsform);
     const isNeededParent = neededParentOrgnrs.has(orgnr);
-    if (!isUnitActive(raw)) {
+    if (!isUnitActive(raw) || orgForm === 'KBO') {
       if (isNeededParent) {
         inactiveParentOrgnrs.add(orgnr);
       }
@@ -323,7 +326,7 @@ export async function streamEnheter(
       cat,
       mva: Boolean(raw.registrertIMvaregisteret),
       emp: Math.max(0, Math.round(Number(raw.antallAnsatte ?? 0) || 0)),
-      orgForm: normalizeOrgForm(raw.organisasjonsform),
+      orgForm,
       hjemmeside: raw.hjemmeside?.trim() || null,
       address: raw.forretningsadresse ?? raw.postadresse ?? null,
     });
@@ -340,13 +343,22 @@ export async function streamEnheter(
 export function mergeAndFilterBrregUnits(
   pass1: UnderenheterPassResult,
   pass2: EnheterPassResult,
-  sgApprovals: ReadonlyMap<string, SgSummary>
+  sgApprovals: ReadonlyMap<string, SgSummary>,
+  optOutOrgnrs?: ReadonlySet<string>
 ): { candidates: BrregCandidate[]; stats: BrregPipelineStats } {
   const candidates: BrregCandidate[] = [];
   const parentsWithBranches = new Set<string>();
   let filteredOutQuality = 0;
 
   for (const branch of pass1.branches) {
+    if (
+      optOutOrgnrs?.has(branch.orgnr) ||
+      (branch.overordnetEnhet && optOutOrgnrs?.has(branch.overordnetEnhet))
+    ) {
+      filteredOutQuality++;
+      continue;
+    }
+
     if (branch.overordnetEnhet) {
       if (pass2.inactiveParentOrgnrs.has(branch.overordnetEnhet)) {
         filteredOutQuality++;
@@ -372,6 +384,7 @@ export function mergeAndFilterBrregUnits(
     let flags = FLAG_IS_BRANCH;
     if (mva) flags |= FLAG_MVA;
     if (hasSg) flags |= FLAG_SENTRAL_GODKJENNING;
+    if (parent?.orgForm === 'ENK') flags |= FLAG_IS_ENK;
 
     candidates.push({
       orgnr: branch.orgnr,
@@ -394,6 +407,10 @@ export function mergeAndFilterBrregUnits(
     if (enhet.cat === null) {
       continue;
     }
+    if (optOutOrgnrs?.has(enhet.orgnr)) {
+      filteredOutQuality++;
+      continue;
+    }
 
     const hasSg = sgApprovals.has(enhet.orgnr);
     if (!enhet.mva && enhet.emp < 1 && !hasSg) {
@@ -404,6 +421,7 @@ export function mergeAndFilterBrregUnits(
     let flags = 0;
     if (enhet.mva) flags |= FLAG_MVA;
     if (hasSg) flags |= FLAG_SENTRAL_GODKJENNING;
+    if (enhet.orgForm === 'ENK') flags |= FLAG_IS_ENK;
 
     candidates.push({
       orgnr: enhet.orgnr,
@@ -437,11 +455,12 @@ export function mergeAndFilterBrregUnits(
 export async function processBrregStreams(
   underenheterStream: Readable,
   enheterStream: Readable,
-  sgApprovals: ReadonlyMap<string, SgSummary>
+  sgApprovals: ReadonlyMap<string, SgSummary>,
+  optOutOrgnrs?: ReadonlySet<string>
 ): Promise<{ candidates: BrregCandidate[]; stats: BrregPipelineStats }> {
   const pass1 = await streamUnderenheter(underenheterStream);
   const pass2 = await streamEnheter(enheterStream, pass1.neededParentOrgnrs);
-  return mergeAndFilterBrregUnits(pass1, pass2, sgApprovals);
+  return mergeAndFilterBrregUnits(pass1, pass2, sgApprovals, optOutOrgnrs);
 }
 
 async function fetchResponseStream(url: string, fetchImpl: typeof fetch): Promise<Readable> {
@@ -478,7 +497,7 @@ export async function fetchAndMergeBrreg(
     `[brreg] Pass 2 complete: ${pass2.enheter.size}/${pass2.totalStreamed} kept entities`
   );
 
-  const result = mergeAndFilterBrregUnits(pass1, pass2, sgApprovals);
+  const result = mergeAndFilterBrregUnits(pass1, pass2, sgApprovals, options.optOutOrgnrs);
   logger(
     `[brreg] Merged & filtered: ${result.stats.emittedCandidates} candidates (${result.stats.filteredOutQuality} filtered by quality/status)`
   );

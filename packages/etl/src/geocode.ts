@@ -242,6 +242,8 @@ export function buildStreetKey(postnummer: string, street: string): string {
 export function collectNeededStreetKeys(candidates: readonly BrregCandidate[]): Set<string> {
   const keys = new Set<string>();
   for (const candidate of candidates) {
+    // Sole proprietorships (ENK) only geocode to postnummer centroid to avoid pinning private homes.
+    if (candidate.orgForm === 'ENK') continue;
     const parsed = parseBrregAddress(candidate.address);
     if (parsed.postnummer && parsed.street) {
       keys.add(buildStreetKey(parsed.postnummer, parsed.street));
@@ -680,7 +682,8 @@ export async function buildGeoIndexFromZip(
  */
 export function lookupAddressInGeoIndex(
   address: BrregAddress | null | undefined,
-  geoIndex: GeoIndex
+  geoIndex: GeoIndex,
+  options: { postalCentroidOnly?: boolean } = {}
 ): { coords: GeoCoords; matchType: Exclude<GeocodeMatchType, 'dropped'>; poststed: string } | null {
   if (address?.landkode && address.landkode.trim().toUpperCase() !== 'NO') {
     return null;
@@ -691,24 +694,26 @@ export function lookupAddressInGeoIndex(
     return null;
   }
 
-  if (parsed.street && parsed.husnummer) {
-    const exactKey = buildExactKey(
-      parsed.postnummer,
-      parsed.street,
-      parsed.husnummer,
-      parsed.bokstav
-    );
-    const exactCoords = geoIndex.exact.get(exactKey);
-    if (exactCoords) {
-      return { coords: exactCoords, matchType: 'exact', poststed: parsed.poststed };
+  if (!options.postalCentroidOnly) {
+    if (parsed.street && parsed.husnummer) {
+      const exactKey = buildExactKey(
+        parsed.postnummer,
+        parsed.street,
+        parsed.husnummer,
+        parsed.bokstav
+      );
+      const exactCoords = geoIndex.exact.get(exactKey);
+      if (exactCoords) {
+        return { coords: exactCoords, matchType: 'exact', poststed: parsed.poststed };
+      }
     }
-  }
 
-  if (parsed.street) {
-    const streetKey = buildStreetKey(parsed.postnummer, parsed.street);
-    const streetCoords = geoIndex.streets.get(streetKey);
-    if (streetCoords) {
-      return { coords: streetCoords, matchType: 'street', poststed: parsed.poststed };
+    if (parsed.street) {
+      const streetKey = buildStreetKey(parsed.postnummer, parsed.street);
+      const streetCoords = geoIndex.streets.get(streetKey);
+      if (streetCoords) {
+        return { coords: streetCoords, matchType: 'street', poststed: parsed.poststed };
+      }
     }
   }
 
@@ -734,7 +739,9 @@ export function geocodeCandidates(
   let postalCount = 0;
 
   for (const candidate of candidates) {
-    const match = lookupAddressInGeoIndex(candidate.address, geoIndex);
+    const match = lookupAddressInGeoIndex(candidate.address, geoIndex, {
+      postalCentroidOnly: candidate.orgForm === 'ENK',
+    });
     if (!match || !isWithinNorwayBbox(match.coords.lat, match.coords.lon)) {
       droppedCount++;
       continue;

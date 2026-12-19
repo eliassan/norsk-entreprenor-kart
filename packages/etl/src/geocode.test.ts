@@ -300,4 +300,51 @@ describe('Geonorge Atom feed & geocoding', () => {
     const idx = await buildGeoIndexFromCsvStream(Readable.from([csv]));
     expect(idx.exact.get('0155|storgate|12|')).toEqual({ lat: 59.9132, lon: 10.7495 });
   });
+
+  it('forces postal-centroid geocoding for ENK candidates even when an exact street match exists', async () => {
+    const csv = [
+      'postnummer;adressenavn;nummer;bokstav;lat;lon',
+      '0155;Storgata;10;;59.9130;10.7500',
+      '0155;Storgata;20;;59.9150;10.7540',
+    ].join('\n');
+
+    const geoIndex = await buildGeoIndexFromCsvStream(Readable.from([csv]));
+    const candidates: BrregCandidate[] = [
+      {
+        orgnr: '900000010',
+        parentOrgnr: null,
+        name: 'Eksakt Bygg AS',
+        cat: 0,
+        flags: FLAG_MVA,
+        emp: 5,
+        orgForm: 'AS',
+        hjemmeside: null,
+        address: { adresse: ['Storgata 10'], postnummer: '0155', poststed: 'OSLO' },
+      },
+      {
+        orgnr: '900000011',
+        parentOrgnr: null,
+        name: 'Ola Nordmann ENK',
+        cat: 5,
+        flags: FLAG_MVA,
+        emp: 0,
+        orgForm: 'ENK',
+        hjemmeside: null,
+        address: { adresse: ['Storgata 10'], postnummer: '0155', poststed: 'OSLO' },
+      },
+    ];
+
+    const res = geocodeCandidates(candidates, geoIndex);
+    const asUnit = res.contractors.find((c) => c.orgnr === '900000010')!;
+    const enkUnit = res.contractors.find((c) => c.orgnr === '900000011')!;
+
+    expect(asUnit.matchType).toBe('exact');
+    expect(asUnit.flags & FLAG_APPROX_COORDS).toBe(0);
+    expect(asUnit.lat).toBeCloseTo(59.913, 4);
+
+    expect(enkUnit.matchType).toBe('postnummer');
+    expect(enkUnit.flags & FLAG_APPROX_COORDS).toBe(FLAG_APPROX_COORDS);
+    expect(enkUnit.lat).toBeCloseTo(59.914, 4);
+    expect(enkUnit.lon).toBeCloseTo(10.752, 4);
+  });
 });

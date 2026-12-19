@@ -19,10 +19,13 @@ import { getMessages } from '../i18n/index.ts';
 import { fetchBrregDetail, normalizeWebsiteUrl } from '../services/brreg.ts';
 import { CategoryBadge } from './CategoryIcon.tsx';
 
-function formatAddress(addr?: BrregAddress): string | null {
+function formatAddress(addr?: BrregAddress, hideStreet = false): string | null {
   if (!addr) return null;
-  const lines = (addr.adresse ?? []).map((l) => l.trim()).filter(Boolean);
   const postal = [addr.postnummer, addr.poststed].filter(Boolean).join(' ').trim();
+  if (hideStreet) {
+    return postal || null;
+  }
+  const lines = (addr.adresse ?? []).map((l) => l.trim()).filter(Boolean);
   const parts = [...lines, postal].filter(Boolean);
   return parts.length > 0 ? parts.join(', ') : null;
 }
@@ -93,13 +96,14 @@ export function CompanyDrawer({
 
   const catMeta = CATEGORY_BY_ID[contractor.cat];
   const displayName = (brreg?.navn && brreg.navn.trim()) || contractor.name;
+  const isEnk = contractor.isEnk || brreg?.organisasjonsform?.kode?.toUpperCase() === 'ENK';
   const liveAddress = contractor.isBranch
-    ? formatAddress(brreg?.beliggenhetsadresse) ??
-      formatAddress(brreg?.forretningsadresse) ??
-      formatAddress(brreg?.postadresse)
-    : formatAddress(brreg?.forretningsadresse) ??
-      formatAddress(brreg?.beliggenhetsadresse) ??
-      formatAddress(brreg?.postadresse);
+    ? formatAddress(brreg?.beliggenhetsadresse, isEnk) ??
+      formatAddress(brreg?.forretningsadresse, isEnk) ??
+      formatAddress(brreg?.postadresse, isEnk)
+    : formatAddress(brreg?.forretningsadresse, isEnk) ??
+      formatAddress(brreg?.beliggenhetsadresse, isEnk) ??
+      formatAddress(brreg?.postadresse, isEnk);
   const addressDisplay = liveAddress ?? (contractor.poststed || '—');
 
   const employeeCount = brreg?.antallAnsatte ?? contractor.emp;

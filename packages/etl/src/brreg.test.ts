@@ -3,6 +3,7 @@ import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import {
   FLAG_IS_BRANCH,
+  FLAG_IS_ENK,
   FLAG_MVA,
   FLAG_SENTRAL_GODKJENNING,
   type SgSummary,
@@ -213,7 +214,7 @@ describe('Brreg 2-pass streaming pipeline', () => {
     expect(soloEnk).toBeDefined();
     expect(soloEnk!.parentOrgnr).toBeNull();
     expect(soloEnk!.cat).toBe(4); // 43.221 -> plumbing
-    expect(soloEnk!.flags).toBe(FLAG_MVA);
+    expect(soloEnk!.flags).toBe(FLAG_MVA | FLAG_IS_ENK);
     expect(soloEnk!.address?.poststed).toBe('TRONDHEIM');
 
     // Bankrupt parent & its branch excluded
@@ -252,5 +253,107 @@ describe('Brreg 2-pass streaming pipeline', () => {
     const { candidates } = await processBrregStreams(underStream, enhetStream, new Map());
     expect(candidates).toHaveLength(1);
     expect(candidates[0].orgnr).toBe('912000001');
+  });
+
+  it('excludes KBO bankruptcy estates (and their branches), tags ENK flags, and honors optOutOrgnrs', async () => {
+    const underenheter: RawBrregUnderenhet[] = [
+      {
+        organisasjonsnummer: '975000001',
+        navn: 'Konkursbo Avd Oslo',
+        overordnetEnhet: '885000001',
+        naeringskode1: { kode: '41.200' },
+        registrertIMvaregisteret: true,
+        antallAnsatte: 2,
+      },
+      {
+        organisasjonsnummer: '975000002',
+        navn: 'ENK Avd Bergen',
+        overordnetEnhet: '885000002',
+        naeringskode1: { kode: '43.320' },
+        registrertIMvaregisteret: true,
+        antallAnsatte: 1,
+      },
+      {
+        organisasjonsnummer: '975000003',
+        navn: 'Opted Out Branch',
+        overordnetEnhet: '885000003',
+        naeringskode1: { kode: '43.210' },
+        registrertIMvaregisteret: true,
+        antallAnsatte: 2,
+      },
+    ];
+
+    const enheter: RawBrregEnhet[] = [
+      {
+        organisasjonsnummer: '885000001',
+        navn: 'Konkursboet Bygg AS',
+        naeringskode1: { kode: '41.200' },
+        organisasjonsform: { kode: 'KBO' },
+        registrertIMvaregisteret: true,
+        antallAnsatte: 2,
+      },
+      {
+        organisasjonsnummer: '885000002',
+        navn: 'Ola Nordmann Snekker ENK',
+        naeringskode1: { kode: '43.320' },
+        organisasjonsform: { kode: 'ENK' },
+        registrertIMvaregisteret: true,
+        antallAnsatte: 1,
+      },
+      {
+        organisasjonsnummer: '885000003',
+        navn: 'Opted Out Parent AS',
+        naeringskode1: { kode: '43.210' },
+        organisasjonsform: { kode: 'AS' },
+        registrertIMvaregisteret: true,
+        antallAnsatte: 2,
+      },
+      {
+        organisasjonsnummer: '885000004',
+        navn: 'Standalone Konkursbo',
+        naeringskode1: { kode: '41.200' },
+        organisasjonsform: { kode: 'KBO' },
+        registrertIMvaregisteret: true,
+        antallAnsatte: 1,
+      },
+      {
+        organisasjonsnummer: '885000005',
+        navn: 'Opted Out Solo ENK',
+        naeringskode1: { kode: '43.341' },
+        organisasjonsform: { kode: 'ENK' },
+        registrertIMvaregisteret: true,
+        antallAnsatte: 0,
+      },
+      {
+        organisasjonsnummer: '885000006',
+        navn: 'Active Solo ENK',
+        naeringskode1: { kode: '43.341' },
+        organisasjonsform: { kode: 'ENK' },
+        registrertIMvaregisteret: true,
+        antallAnsatte: 0,
+      },
+    ];
+
+    const optOut = new Set(['885000003', '885000005']);
+    const { candidates } = await processBrregStreams(
+      Readable.from([JSON.stringify(underenheter)]),
+      Readable.from([JSON.stringify(enheter)]),
+      new Map(),
+      optOut
+    );
+
+    const byOrgnr = new Map(candidates.map((c) => [c.orgnr, c]));
+    // KBO parent + branch + standalone KBO excluded
+    expect(byOrgnr.has('885000001')).toBe(false);
+    expect(byOrgnr.has('975000001')).toBe(false);
+    expect(byOrgnr.has('885000004')).toBe(false);
+    // Opt-out parent + branch + solo excluded
+    expect(byOrgnr.has('885000003')).toBe(false);
+    expect(byOrgnr.has('975000003')).toBe(false);
+    expect(byOrgnr.has('885000005')).toBe(false);
+    // ENK branch & solo kept with FLAG_IS_ENK
+    expect(byOrgnr.get('975000002')?.flags).toBe(FLAG_IS_BRANCH | FLAG_MVA | FLAG_IS_ENK);
+    expect(byOrgnr.get('885000006')?.flags).toBe(FLAG_MVA | FLAG_IS_ENK);
+    expect(candidates).toHaveLength(2);
   });
 });
