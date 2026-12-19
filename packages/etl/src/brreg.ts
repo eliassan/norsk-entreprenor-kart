@@ -463,12 +463,59 @@ export async function processBrregStreams(
   return mergeAndFilterBrregUnits(pass1, pass2, sgApprovals, optOutOrgnrs);
 }
 
-async function fetchResponseStream(url: string, fetchImpl: typeof fetch): Promise<Readable> {
-  const response = await fetchImpl(url, { signal: AbortSignal.timeout(180_000) });
+async function fetchResponseStream(
+  url: string,
+  fetchImpl: typeof fetch,
+  headerTimeoutMs = 60_000,
+  idleTimeoutMs = 90_000
+): Promise<Readable> {
+  const controller = new AbortController();
+  const headerTimer = setTimeout(() => {
+    controller.abort(new DOMException('Response headers timed out', 'TimeoutError'));
+  }, headerTimeoutMs);
+  headerTimer.unref?.();
+
+  let response: Response;
+  try {
+    response = await fetchImpl(url, { signal: controller.signal });
+  } finally {
+    clearTimeout(headerTimer);
+  }
+
   if (!response.ok || !response.body) {
     throw new Error(`Brreg download failed: ${response.status} ${response.statusText} (${url})`);
   }
-  return Readable.fromWeb(response.body as import('node:stream/web').ReadableStream<Uint8Array>);
+
+  const reader = (
+    response.body as import('node:stream/web').ReadableStream<Uint8Array>
+  ).getReader();
+
+  async function* readWithIdleTimeout(): AsyncGenerator<Uint8Array> {
+    try {
+      while (true) {
+        let idleTimer: ReturnType<typeof setTimeout> | undefined;
+        const timeoutPromise = new Promise<never>((_, reject) => {
+          idleTimer = setTimeout(() => {
+            const err = new DOMException('Stream chunk timed out', 'TimeoutError');
+            controller.abort(err);
+            reject(err);
+          }, idleTimeoutMs);
+          idleTimer.unref?.();
+        });
+
+        const result = await Promise.race([reader.read(), timeoutPromise]).finally(() => {
+          if (idleTimer !== undefined) clearTimeout(idleTimer);
+        });
+
+        if (result.done) break;
+        yield result.value;
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  }
+
+  return Readable.from(readWithIdleTimeout());
 }
 
 /**

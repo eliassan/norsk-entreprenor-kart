@@ -807,16 +807,53 @@ async function ensureCachedZip(
   }
 
   logger(`[geocode] Downloading Geonorge Matrikkelen CSV ZIP from ${zipUrl}...`);
-  const response = await fetchImpl(zipUrl, { signal: AbortSignal.timeout(300_000) });
+  const controller = new AbortController();
+  const headerTimer = setTimeout(() => {
+    controller.abort(new DOMException('Response headers timed out', 'TimeoutError'));
+  }, 60_000);
+  headerTimer.unref?.();
+
+  let response: Response;
+  try {
+    response = await fetchImpl(zipUrl, { signal: controller.signal });
+  } finally {
+    clearTimeout(headerTimer);
+  }
   if (!response.ok || !response.body) {
     throw new Error(`Geonorge ZIP download failed: ${response.status} ${response.statusText}`);
   }
 
-  const tmpPath = `${cachePath}.tmp-${process.pid}`;
-  const webStream = Readable.fromWeb(
+  const reader = (
     response.body as import('node:stream/web').ReadableStream<Uint8Array>
-  );
-  await pipeline(webStream, createWriteStream(tmpPath));
+  ).getReader();
+
+  async function* readWithIdleTimeout(): AsyncGenerator<Uint8Array> {
+    try {
+      while (true) {
+        let idleTimer: ReturnType<typeof setTimeout> | undefined;
+        const timeoutPromise = new Promise<never>((_, reject) => {
+          idleTimer = setTimeout(() => {
+            const err = new DOMException('Stream chunk timed out', 'TimeoutError');
+            controller.abort(err);
+            reject(err);
+          }, 90_000);
+          idleTimer.unref?.();
+        });
+
+        const result = await Promise.race([reader.read(), timeoutPromise]).finally(() => {
+          if (idleTimer !== undefined) clearTimeout(idleTimer);
+        });
+
+        if (result.done) break;
+        yield result.value;
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  }
+
+  const tmpPath = `${cachePath}.tmp-${process.pid}`;
+  await pipeline(Readable.from(readWithIdleTimeout()), createWriteStream(tmpPath));
   await rename(tmpPath, cachePath);
   logger(`[geocode] Cached Geonorge ZIP at ${cachePath}`);
 
