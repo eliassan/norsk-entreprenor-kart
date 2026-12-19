@@ -1,0 +1,4 @@
+{
+  "description": "9-digit Norwegian org.nrs excluded from Norsk Entreprenørkart on request (GDPR Art. 21 opt-out).",
+  "orgnrs": []
+}
