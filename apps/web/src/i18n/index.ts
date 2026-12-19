@@ -345,12 +345,18 @@ function extractIsoDateParts(generatedAt: string): { year: string; month: string
   };
 }
 
-export function formatAttribution(lang: Language, generatedAt: string): string {
+export function formatAttributionDate(lang: Language, generatedAt: string): string {
   const parts = extractIsoDateParts(generatedAt);
   if (lang === 'en') {
-    const formatted = parts ? `${parts.year}-${parts.month}-${parts.day}` : generatedAt;
-    return `© OpenStreetMap contributors · OpenFreeMap · Data: Brønnøysundregistrene (NLOD), Kartverket (CC BY 4.0), Source: DiBK (fetched ${formatted})`;
+    return parts ? `${parts.year}-${parts.month}-${parts.day}` : generatedAt;
   }
-  const formatted = parts ? `${parts.day}.${parts.month}.${parts.year}` : generatedAt;
-  return `© OpenStreetMap-bidragsytere · OpenFreeMap · Data: Brønnøysundregistrene (NLOD), Kartverket (CC BY 4.0), Datakilde: DiBK (hentet ${formatted})`;
+  return parts ? `${parts.day}.${parts.month}.${parts.year}` : generatedAt;
+}
+
+export function formatAttribution(lang: Language, generatedAt: string): string {
+  const formatted = formatAttributionDate(lang, generatedAt);
+  if (lang === 'en') {
+    return `© OpenStreetMap contributors · OpenFreeMap · © OpenMapTiles · Data: Brønnøysundregistrene (NLOD 2.0), Kartverket (CC BY 4.0), Source: DiBK (fetched ${formatted}, CC BY 4.0)`;
+  }
+  return `© OpenStreetMap-bidragsytere · OpenFreeMap · © OpenMapTiles · Data: Brønnøysundregistrene (NLOD 2.0), Kartverket (CC BY 4.0), Datakilde: DiBK (hentet ${formatted}, CC BY 4.0)`;
 }

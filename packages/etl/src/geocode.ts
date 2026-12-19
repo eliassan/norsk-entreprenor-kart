@@ -265,6 +265,19 @@ function decodeXmlEntities(value: string): string {
     .replace(/&apos;/g, "'");
 }
 
+export function isAllowedGeonorgeZipUrl(rawUrl: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return false;
+  }
+  return (
+    parsed.protocol === 'https:' &&
+    (parsed.hostname === 'geonorge.no' || parsed.hostname.endsWith('.geonorge.no'))
+  );
+}
+
 /**
  * Parses Geonorge's MatrikkelenAdresse Atom feed XML and selects the national
  * ("Hele landet" / "0000") CSV ZIP enclosure URL, preferring EPSG:4326 over EPSG:25833.
@@ -302,6 +315,7 @@ export function parseAtomFeedForNationalCsvZip(xml: string): {
         (!lowerHref.includes('gml') && !lowerHref.includes('fgdb') && !lowerHref.includes('sosi'));
 
       if (!isEnclosure || !isZip || !isCsv) continue;
+      if (!isAllowedGeonorgeZipUrl(href)) continue;
 
       const isNational =
         lowerAll.includes('hele landet') ||
@@ -765,6 +779,9 @@ async function ensureCachedZip(
   fetchImpl: typeof fetch,
   logger: (msg: string) => void
 ): Promise<string> {
+  if (!isAllowedGeonorgeZipUrl(zipUrl)) {
+    throw new Error(`Refusing to download Geonorge ZIP from untrusted URL: ${zipUrl}`);
+  }
   await mkdir(cacheDir, { recursive: true });
   const parsedUrl = new URL(zipUrl);
   const baseName = path.basename(parsedUrl.pathname) || 'matrikkelen_adresse_csv.zip';
@@ -783,7 +800,7 @@ async function ensureCachedZip(
   }
 
   logger(`[geocode] Downloading Geonorge Matrikkelen CSV ZIP from ${zipUrl}...`);
-  const response = await fetchImpl(zipUrl);
+  const response = await fetchImpl(zipUrl, { signal: AbortSignal.timeout(300_000) });
   if (!response.ok || !response.body) {
     throw new Error(`Geonorge ZIP download failed: ${response.status} ${response.statusText}`);
   }
@@ -812,7 +829,7 @@ export async function geocodeFromGeonorge(
   const cacheDir = options.cacheDir ?? DEFAULT_CACHE_DIR;
 
   logger(`[geocode] Fetching Atom feed ${atomFeedUrl}...`);
-  const feedRes = await fetchImpl(atomFeedUrl);
+  const feedRes = await fetchImpl(atomFeedUrl, { signal: AbortSignal.timeout(60_000) });
   if (!feedRes.ok) {
     throw new Error(`Geonorge Atom feed failed: ${feedRes.status} ${feedRes.statusText}`);
   }

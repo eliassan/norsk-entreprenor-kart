@@ -500,6 +500,7 @@ async function fetchJsonWithRetry(
         headers: {
           Accept: DIBK_ACCEPT_HEADER,
         },
+        signal: AbortSignal.timeout(30_000),
       });
     } catch (err) {
       if (attempt >= options.maxRetries) {

@@ -13,7 +13,7 @@ import { MapView } from './components/MapView.tsx';
 import { SearchFilterBar } from './components/SearchFilterBar.tsx';
 import { ShortlistDrawer } from './components/ShortlistDrawer.tsx';
 import { useUrlState } from './hooks/useUrlState.ts';
-import { formatAttribution, getInitialLanguage, saveLanguage } from './i18n/index.ts';
+import { formatAttributionDate, getInitialLanguage, saveLanguage } from './i18n/index.ts';
 import { loadShortlist, saveShortlist } from './services/shortlist.ts';
 import type {
   CategoryCounts,
@@ -419,10 +419,13 @@ export default function App() {
     [triggerFlyTo, setSelectedOrg]
   );
 
-  const attributionText = useMemo(
-    () => (generatedAt ? formatAttribution(lang, generatedAt) : ''),
+  const attributionDate = useMemo(
+    () => (generatedAt ? formatAttributionDate(lang, generatedAt) : ''),
     [lang, generatedAt]
   );
+  const nlodUrl =
+    lang === 'en' ? 'https://data.norge.no/nlod/en/2.0' : 'https://data.norge.no/nlod/no/2.0';
+  const footerLinkClass = 'underline-offset-2 hover:underline focus-visible:underline';
 
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-slate-100 text-slate-900">
@@ -573,13 +576,97 @@ export default function App() {
               </div>
             )}
 
-            {attributionText && (
-              <footer className="flex w-full justify-center">
-                <p className="pointer-events-auto max-w-full rounded-xl bg-white/90 px-3 py-1 text-center text-[11px] leading-snug text-slate-700 shadow-sm ring-1 ring-slate-900/10 backdrop-blur-sm">
-                  {attributionText}
-                </p>
-              </footer>
-            )}
+            <footer className="flex w-full justify-center pr-11 sm:pr-0">
+              <p className="pointer-events-auto max-w-full rounded-xl bg-white/90 px-3 py-1 text-center text-[11px] leading-snug text-slate-700 shadow-sm ring-1 ring-slate-900/10 backdrop-blur-sm">
+                <a
+                  href="https://www.openstreetmap.org/copyright"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={footerLinkClass}
+                >
+                  {lang === 'en' ? '© OpenStreetMap contributors' : '© OpenStreetMap-bidragsytere'}
+                </a>
+                {' · '}
+                <a
+                  href="https://openfreemap.org"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={footerLinkClass}
+                >
+                  OpenFreeMap
+                </a>
+                {' · '}
+                <a
+                  href="https://openmaptiles.org/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={footerLinkClass}
+                >
+                  © OpenMapTiles
+                </a>
+                {attributionDate && (
+                  <>
+                    {' · Data: '}
+                    <a
+                      href="https://data.brreg.no"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={footerLinkClass}
+                    >
+                      Brønnøysundregistrene
+                    </a>
+                    {' ('}
+                    <a
+                      href={nlodUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={footerLinkClass}
+                    >
+                      NLOD 2.0
+                    </a>
+                    {'), '}
+                    <a
+                      href="https://www.geonorge.no"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={footerLinkClass}
+                    >
+                      Kartverket
+                    </a>
+                    {' ('}
+                    <a
+                      href="https://creativecommons.org/licenses/by/4.0/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={footerLinkClass}
+                    >
+                      CC BY 4.0
+                    </a>
+                    {'), '}
+                    <a
+                      href="https://sgregister.dibk.no"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={footerLinkClass}
+                    >
+                      {lang === 'en' ? 'Source: DiBK' : 'Datakilde: DiBK'}
+                    </a>
+                    {lang === 'en'
+                      ? ` (fetched ${attributionDate}, `
+                      : ` (hentet ${attributionDate}, `}
+                    <a
+                      href="https://creativecommons.org/licenses/by/4.0/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={footerLinkClass}
+                    >
+                      CC BY 4.0
+                    </a>
+                    {')'}
+                  </>
+                )}
+              </p>
+            </footer>
           </div>
         </div>
       </main>

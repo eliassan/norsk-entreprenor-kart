@@ -75,16 +75,16 @@ describe('Geonorge Atom feed & geocoding', () => {
       <feed xmlns="http://www.w3.org/2005/Atom">
         <entry>
           <title>Oslo - MatrikkelenAdresse CSV</title>
-          <link rel="enclosure" href="https://example.no/0301_Oslo_25833_CSV.zip" />
+          <link rel="enclosure" href="https://nedlasting.geonorge.no/0301_Oslo_25833_CSV.zip" />
         </entry>
         <entry>
           <title>Hele landet - MatrikkelenAdresse CSV (EPSG:25833)</title>
-          <link rel="enclosure" href="https://example.no/Basisdata_0000_Norge_25833_MatrikkelenAdresse_CSV.zip" />
+          <link rel="enclosure" href="https://nedlasting.geonorge.no/Basisdata_0000_Norge_25833_MatrikkelenAdresse_CSV.zip" />
         </entry>
       </feed>`;
 
     expect(parseAtomFeedForNationalCsvZip(xmlWith25833Only)).toEqual({
-      url: 'https://example.no/Basisdata_0000_Norge_25833_MatrikkelenAdresse_CSV.zip',
+      url: 'https://nedlasting.geonorge.no/Basisdata_0000_Norge_25833_MatrikkelenAdresse_CSV.zip',
       crs: 'EPSG:25833',
     });
 
@@ -92,16 +92,16 @@ describe('Geonorge Atom feed & geocoding', () => {
       <feed xmlns="http://www.w3.org/2005/Atom">
         <entry>
           <title>Hele landet - EPSG:25833 CSV</title>
-          <link rel="enclosure" href="https://example.no/0000_Norge_25833_CSV.zip" />
+          <link rel="enclosure" href="https://nedlasting.geonorge.no/0000_Norge_25833_CSV.zip" />
         </entry>
         <entry>
           <title>Hele landet - EPSG:4326 CSV</title>
-          <link rel="enclosure" href="https://example.no/0000_Norge_4326_CSV.zip" />
+          <link rel="enclosure" href="https://nedlasting.geonorge.no/0000_Norge_4326_CSV.zip" />
         </entry>
       </feed>`;
 
     expect(parseAtomFeedForNationalCsvZip(xmlWithBoth)).toEqual({
-      url: 'https://example.no/0000_Norge_4326_CSV.zip',
+      url: 'https://nedlasting.geonorge.no/0000_Norge_4326_CSV.zip',
       crs: 'EPSG:4326',
     });
 
@@ -109,14 +109,53 @@ describe('Geonorge Atom feed & geocoding', () => {
       <feed xmlns="http://www.w3.org/2005/Atom">
         <entry>
           <title>Hele landet - EPSG:4258 CSV</title>
-          <link rel="enclosure" href="https://example.no/0000_Norge_4258_CSV.zip" />
+          <link rel="enclosure" href="https://nedlasting.geonorge.no/0000_Norge_4258_CSV.zip" />
         </entry>
       </feed>`;
 
     expect(parseAtomFeedForNationalCsvZip(xmlWith4258)).toEqual({
-      url: 'https://example.no/0000_Norge_4258_CSV.zip',
+      url: 'https://nedlasting.geonorge.no/0000_Norge_4258_CSV.zip',
       crs: 'EPSG:4326',
     });
+  });
+
+  it('rejects insecure HTTP and non-geonorge.no enclosure URLs in Atom feed', () => {
+    const xmlWithMixedHosts = `<?xml version="1.0" encoding="utf-8"?>
+      <feed xmlns="http://www.w3.org/2005/Atom">
+        <entry>
+          <title>Hele landet - EPSG:4326 CSV (http)</title>
+          <link rel="enclosure" href="http://nedlasting.geonorge.no/0000_Norge_4326_CSV.zip" />
+        </entry>
+        <entry>
+          <title>Hele landet - EPSG:4326 CSV (untrusted)</title>
+          <link rel="enclosure" href="https://evil.example.com/0000_Norge_4326_CSV.zip" />
+        </entry>
+        <entry>
+          <title>Hele landet - EPSG:4326 CSV (spoofed suffix)</title>
+          <link rel="enclosure" href="https://fakegeonorge.no/0000_Norge_4326_CSV.zip" />
+        </entry>
+        <entry>
+          <title>Hele landet - EPSG:25833 CSV (trusted)</title>
+          <link rel="enclosure" href="https://nedlasting.geonorge.no/0000_Norge_25833_CSV.zip" />
+        </entry>
+      </feed>`;
+
+    expect(parseAtomFeedForNationalCsvZip(xmlWithMixedHosts)).toEqual({
+      url: 'https://nedlasting.geonorge.no/0000_Norge_25833_CSV.zip',
+      crs: 'EPSG:25833',
+    });
+
+    const xmlOnlyUntrusted = `<?xml version="1.0" encoding="utf-8"?>
+      <feed xmlns="http://www.w3.org/2005/Atom">
+        <entry>
+          <title>Hele landet - EPSG:4326 CSV</title>
+          <link rel="enclosure" href="https://evil.example.com/0000_Norge_4326_CSV.zip" />
+        </entry>
+      </feed>`;
+
+    expect(() => parseAtomFeedForNationalCsvZip(xmlOnlyUntrusted)).toThrow(
+      /Could not locate national CSV ZIP enclosure/
+    );
   });
 
   it('converts EPSG:25833 UTM33N coordinates to WGS84 and validates Norway bbox', () => {

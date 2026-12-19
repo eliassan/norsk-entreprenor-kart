@@ -153,6 +153,7 @@ export function SearchFilterBar({
     if (event.key === 'Escape') {
       if (isOpen) {
         event.preventDefault();
+        event.stopPropagation();
         setIsOpen(false);
         setActiveIndex(-1);
       }
@@ -367,7 +368,6 @@ export function SearchFilterBar({
                 {localHits.map((hit, idx) => {
                   const itemId = `${listboxId}-c-${hit.orgnr}`;
                   const isSelected = idx === activeIndex;
-                  const catMeta = CATEGORY_BY_ID[hit.cat];
                   return (
                     <div
                       key={itemId}

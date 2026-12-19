@@ -56,12 +56,14 @@ describe('shortlist storage service', () => {
     storage.setItem(SHORTLIST_STORAGE_KEY, JSON.stringify([123, null, '999888777']));
     expect(loadShortlist()).toEqual(['999888777']);
 
-    vi.spyOn(storage, 'getItem').mockImplementation(() => {
+    const spyTarget =
+      typeof Storage !== 'undefined' && storage instanceof Storage ? Storage.prototype : storage;
+    vi.spyOn(spyTarget, 'getItem').mockImplementation(() => {
       throw new Error('SecurityError');
     });
     expect(loadShortlist()).toEqual([]);
 
-    vi.spyOn(storage, 'setItem').mockImplementation(() => {
+    vi.spyOn(spyTarget, 'setItem').mockImplementation(() => {
       throw new Error('QuotaExceededError');
     });
     expect(() => saveShortlist(['912345678'])).not.toThrow();

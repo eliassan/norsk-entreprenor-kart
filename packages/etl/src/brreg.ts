@@ -1,8 +1,7 @@
 import { Duplex, PassThrough, Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createGunzip } from 'node:zlib';
-import parserPkg from 'stream-json';
-import StreamArray from 'stream-json/streamers/StreamArray.js';
+import { streamArray } from 'stream-json/streamers/stream-array.js';
 import {
   FLAG_IS_BRANCH,
   FLAG_MVA,
@@ -232,13 +231,11 @@ async function streamJsonArray<T>(
   source: Readable,
   onItem: (item: T) => void
 ): Promise<void> {
-  const jsonParser = parserPkg.parser();
-  const arrayStream = StreamArray.make();
+  const arrayStream = streamArray.withParserAsStream();
 
   await pipeline(
     source,
     createAutoGunzip(),
-    jsonParser,
     arrayStream,
     async function consumeArray(items: AsyncIterable<{ key: number; value: T }>) {
       for await (const chunk of items) {
@@ -448,7 +445,7 @@ export async function processBrregStreams(
 }
 
 async function fetchResponseStream(url: string, fetchImpl: typeof fetch): Promise<Readable> {
-  const response = await fetchImpl(url);
+  const response = await fetchImpl(url, { signal: AbortSignal.timeout(180_000) });
   if (!response.ok || !response.body) {
     throw new Error(`Brreg download failed: ${response.status} ${response.statusText} (${url})`);
   }

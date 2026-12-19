@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   formatAttribution,
+  formatAttributionDate,
   getInitialLanguage,
   getMessages,
   LANG_STORAGE_KEY,
@@ -59,12 +60,14 @@ describe('i18n', () => {
     storage.setItem(LANG_STORAGE_KEY, 'sv');
     expect(getInitialLanguage()).toBe('no');
 
-    vi.spyOn(storage, 'getItem').mockImplementation(() => {
+    const spyTarget =
+      typeof Storage !== 'undefined' && storage instanceof Storage ? Storage.prototype : storage;
+    vi.spyOn(spyTarget, 'getItem').mockImplementation(() => {
       throw new Error('SecurityError');
     });
     expect(getInitialLanguage()).toBe('no');
 
-    vi.spyOn(storage, 'setItem').mockImplementation(() => {
+    vi.spyOn(spyTarget, 'setItem').mockImplementation(() => {
       throw new Error('QuotaExceededError');
     });
     expect(() => saveLanguage('en')).not.toThrow();
@@ -72,11 +75,13 @@ describe('i18n', () => {
 
   it('formats exact attribution strings for Norwegian and English', () => {
     const iso = '2026-12-13T03:00:00.000Z';
+    expect(formatAttributionDate('no', iso)).toBe('13.12.2026');
+    expect(formatAttributionDate('en', iso)).toBe('2026-12-13');
     expect(formatAttribution('no', iso)).toBe(
-      '© OpenStreetMap-bidragsytere · OpenFreeMap · Data: Brønnøysundregistrene (NLOD), Kartverket (CC BY 4.0), Datakilde: DiBK (hentet 13.12.2026)'
+      '© OpenStreetMap-bidragsytere · OpenFreeMap · © OpenMapTiles · Data: Brønnøysundregistrene (NLOD 2.0), Kartverket (CC BY 4.0), Datakilde: DiBK (hentet 13.12.2026, CC BY 4.0)'
     );
     expect(formatAttribution('en', iso)).toBe(
-      '© OpenStreetMap contributors · OpenFreeMap · Data: Brønnøysundregistrene (NLOD), Kartverket (CC BY 4.0), Source: DiBK (fetched 2026-12-13)'
+      '© OpenStreetMap contributors · OpenFreeMap · © OpenMapTiles · Data: Brønnøysundregistrene (NLOD 2.0), Kartverket (CC BY 4.0), Source: DiBK (fetched 2026-12-13, CC BY 4.0)'
     );
   });
 

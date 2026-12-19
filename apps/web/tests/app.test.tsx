@@ -341,23 +341,29 @@ describe('App', () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByRole('contentinfo')).toBeInTheDocument();
+      expect(screen.getByTestId('map-view')).toHaveAttribute('data-ready', 'true');
     });
 
     const footer = screen.getByRole('contentinfo');
     expect(document.documentElement.lang).toBe('nb');
     expect(footer).toHaveTextContent(formatAttribution('no', mockDataset.generatedAt));
     expect(footer).toHaveTextContent(
-      '© OpenStreetMap-bidragsytere · OpenFreeMap · Data: Brønnøysundregistrene (NLOD), Kartverket (CC BY 4.0), Datakilde: DiBK (hentet '
+      '© OpenStreetMap-bidragsytere · OpenFreeMap · © OpenMapTiles · Data: Brønnøysundregistrene (NLOD 2.0), Kartverket (CC BY 4.0), Datakilde: DiBK (hentet '
     );
+    expect(footer.querySelector('a[href="https://www.openstreetmap.org/copyright"]')).toBeInTheDocument();
+    expect(footer.querySelector('a[href="https://openfreemap.org"]')).toBeInTheDocument();
+    expect(footer.querySelector('a[href="https://openmaptiles.org/"]')).toBeInTheDocument();
+    expect(footer.querySelector('a[href="https://data.norge.no/nlod/no/2.0"]')).toBeInTheDocument();
+    expect(footer.querySelector('a[href="https://creativecommons.org/licenses/by/4.0/"]')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'EN' }));
 
     expect(document.documentElement.lang).toBe('en');
     expect(footer).toHaveTextContent(formatAttribution('en', mockDataset.generatedAt));
     expect(footer).toHaveTextContent(
-      '© OpenStreetMap contributors · OpenFreeMap · Data: Brønnøysundregistrene (NLOD), Kartverket (CC BY 4.0), Source: DiBK (fetched 2026-12-13)'
+      '© OpenStreetMap contributors · OpenFreeMap · © OpenMapTiles · Data: Brønnøysundregistrene (NLOD 2.0), Kartverket (CC BY 4.0), Source: DiBK (fetched 2026-12-13, CC BY 4.0)'
     );
+    expect(footer.querySelector('a[href="https://data.norge.no/nlod/en/2.0"]')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Shortlist/i })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'NO' }));

@@ -103,7 +103,9 @@ export function CompanyDrawer({
   const addressDisplay = liveAddress ?? (contractor.poststed || '—');
 
   const employeeCount = brreg?.antallAnsatte ?? contractor.emp;
-  const mvaRegistered = brreg?.registrertIMvaregisteret ?? contractor.isMva;
+  const mvaRegistered = contractor.isBranch
+    ? Boolean(brreg?.registrertIMvaregisteret) || contractor.isMva
+    : (brreg?.registrertIMvaregisteret ?? contractor.isMva);
   const orgFormText = brreg?.organisasjonsform
     ? `${brreg.organisasjonsform.kode}${
         brreg.organisasjonsform.beskrivelse ? ` · ${brreg.organisasjonsform.beskrivelse}` : ''
