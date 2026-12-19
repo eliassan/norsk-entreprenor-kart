@@ -355,6 +355,9 @@ describe('App', () => {
     expect(footer.querySelector('a[href="https://openmaptiles.org/"]')).toBeInTheDocument();
     expect(footer.querySelector('a[href="https://data.norge.no/nlod/no/2.0"]')).toBeInTheDocument();
     expect(footer.querySelector('a[href="https://creativecommons.org/licenses/by/4.0/"]')).toBeInTheDocument();
+    const privacyLinkSelector =
+      'a[href="https://github.com/eliassan/norsk-entreprenor-kart#data-freshness--privacy"]';
+    expect(footer.querySelector(privacyLinkSelector)).toHaveTextContent('Personvern');
 
     await user.click(screen.getByRole('button', { name: 'EN' }));
 
@@ -364,6 +367,7 @@ describe('App', () => {
       '© OpenStreetMap contributors · OpenFreeMap · © OpenMapTiles · Data: Brønnøysundregistrene (NLOD 2.0), Kartverket (CC BY 4.0), Source: DiBK (fetched 2026-12-13, CC BY 4.0)'
     );
     expect(footer.querySelector('a[href="https://data.norge.no/nlod/en/2.0"]')).toBeInTheDocument();
+    expect(footer.querySelector(privacyLinkSelector)).toHaveTextContent('Privacy');
     expect(screen.getByRole('button', { name: /Shortlist/i })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'NO' }));

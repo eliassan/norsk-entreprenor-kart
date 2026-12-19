@@ -665,6 +665,15 @@ export default function App() {
                     {')'}
                   </>
                 )}
+                {' · '}
+                <a
+                  href="https://github.com/eliassan/norsk-entreprenor-kart#data-freshness--privacy"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={footerLinkClass}
+                >
+                  {lang === 'en' ? 'Privacy' : 'Personvern'}
+                </a>
               </p>
             </footer>
           </div>
