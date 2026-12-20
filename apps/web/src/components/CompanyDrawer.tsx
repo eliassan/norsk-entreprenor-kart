@@ -1,4 +1,13 @@
-import { useEffect, useId, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+  type TouchEvent as ReactTouchEvent,
+} from 'react';
 import {
   Award,
   Building2,
@@ -30,6 +39,46 @@ function formatAddress(addr?: BrregAddress, hideStreet = false): string | null {
   return parts.length > 0 ? parts.join(', ') : null;
 }
 
+function isDesktopViewport(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    Boolean(window.matchMedia?.('(min-width: 640px)').matches)
+  );
+}
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+  );
+}
+
+const DISMISS_ANIMATION_MS = 180;
+
+interface DragState {
+  active: boolean;
+  fromHandle: boolean;
+  pointerId: number | null;
+  startX: number;
+  startY: number;
+  startTime: number;
+  lastY: number;
+  lastTime: number;
+  locked: boolean;
+}
+
+const INITIAL_DRAG_STATE: DragState = {
+  active: false,
+  fromHandle: false,
+  pointerId: null,
+  startX: 0,
+  startY: 0,
+  startTime: 0,
+  lastY: 0,
+  lastTime: 0,
+  locked: false,
+};
+
 export function CompanyDrawer({
   contractor,
   lang,
@@ -42,6 +91,208 @@ export function CompanyDrawer({
   const [brreg, setBrreg] = useState<BrregDetail | null>(null);
   const [loadingLive, setLoadingLive] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [dragY, setDragY] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const [isDismissing, setIsDismissing] = useState(false);
+
+  const sheetRef = useRef<HTMLElement | null>(null);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<DragState>({ ...INITIAL_DRAG_STATE });
+  const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearDismissTimer = useCallback(() => {
+    if (dismissTimerRef.current !== null) {
+      clearTimeout(dismissTimerRef.current);
+      dismissTimerRef.current = null;
+    }
+  }, []);
+
+  const resetDrag = useCallback(() => {
+    dragRef.current = { ...INITIAL_DRAG_STATE };
+    setIsDragging(false);
+    setDragY(0);
+  }, []);
+
+  const triggerAnimatedClose = useCallback(() => {
+    clearDismissTimer();
+    if (prefersReducedMotion()) {
+      dragRef.current = { ...INITIAL_DRAG_STATE };
+      setIsDragging(false);
+      setIsDismissing(false);
+      setDragY(0);
+      onClose();
+      return;
+    }
+    dragRef.current = { ...INITIAL_DRAG_STATE };
+    setIsDragging(false);
+    setIsDismissing(true);
+    dismissTimerRef.current = setTimeout(() => {
+      dismissTimerRef.current = null;
+      setIsDismissing(false);
+      setDragY(0);
+      onClose();
+    }, DISMISS_ANIMATION_MS);
+  }, [clearDismissTimer, onClose]);
+
+  const finishDrag = useCallback(() => {
+    const state = dragRef.current;
+    if (!state.active) return;
+
+    const currentDragY = Math.max(0, state.lastY - state.startY);
+    const elapsedMs = Math.max(1, state.lastTime - state.startTime);
+    const velocity = currentDragY / elapsedMs;
+    const sheetHeight = sheetRef.current?.getBoundingClientRect().height || 400;
+    const distanceThreshold = Math.min(110, sheetHeight * 0.28);
+
+    const shouldDismiss =
+      state.locked && (currentDragY >= distanceThreshold || (currentDragY >= 36 && velocity >= 0.55));
+
+    if (shouldDismiss) {
+      triggerAnimatedClose();
+    } else {
+      resetDrag();
+    }
+  }, [resetDrag, triggerAnimatedClose]);
+
+  useEffect(() => {
+    clearDismissTimer();
+    dragRef.current = { ...INITIAL_DRAG_STATE };
+    setDragY(0);
+    setIsDragging(false);
+    setIsDismissing(false);
+  }, [contractor?.orgnr, clearDismissTimer]);
+
+  useEffect(() => clearDismissTimer, [clearDismissTimer]);
+
+  const handlePointerDown = (event: ReactPointerEvent<HTMLElement>) => {
+    if (isDesktopViewport() || isDismissing) return;
+    if (event.button !== 0 && event.pointerType === 'mouse') return;
+
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('button, a, input, select, textarea')) {
+      return;
+    }
+
+    const now = performance.now();
+    dragRef.current = {
+      active: true,
+      fromHandle: true,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      startTime: now,
+      lastY: event.clientY,
+      lastTime: now,
+      locked: false,
+    };
+  };
+
+  const handlePointerMove = (event: ReactPointerEvent<HTMLElement>) => {
+    const state = dragRef.current;
+    if (!state.active || !state.fromHandle || state.pointerId !== event.pointerId) return;
+
+    const dy = event.clientY - state.startY;
+    const dx = event.clientX - state.startX;
+
+    if (!state.locked) {
+      if (dy > 4 && dy >= Math.abs(dx)) {
+        state.locked = true;
+        setIsDragging(true);
+        try {
+          event.currentTarget.setPointerCapture?.(event.pointerId);
+        } catch {
+          // Ignore unsupported pointer capture (e.g. synthetic events in tests)
+        }
+      } else if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
+        resetDrag();
+        return;
+      } else {
+        return;
+      }
+    }
+
+    state.lastY = event.clientY;
+    state.lastTime = performance.now();
+    setDragY(Math.max(0, dy));
+  };
+
+  const handlePointerUp = (event: ReactPointerEvent<HTMLElement>) => {
+    const state = dragRef.current;
+    if (!state.active || !state.fromHandle || state.pointerId !== event.pointerId) return;
+    state.lastY = event.clientY;
+    state.lastTime = performance.now();
+    finishDrag();
+  };
+
+  const handlePointerCancel = (event: ReactPointerEvent<HTMLElement>) => {
+    const state = dragRef.current;
+    if (!state.active || !state.fromHandle || state.pointerId !== event.pointerId) return;
+    resetDrag();
+  };
+
+  const handleBodyTouchStart = (event: ReactTouchEvent<HTMLDivElement>) => {
+    if (isDesktopViewport() || isDismissing) return;
+    const body = bodyRef.current;
+    if (!body || body.scrollTop > 0) return;
+
+    const touch = event.touches[0];
+    if (!touch) return;
+    const now = performance.now();
+    dragRef.current = {
+      active: true,
+      fromHandle: false,
+      pointerId: null,
+      startX: touch.clientX,
+      startY: touch.clientY,
+      startTime: now,
+      lastY: touch.clientY,
+      lastTime: now,
+      locked: false,
+    };
+  };
+
+  const handleBodyTouchMove = (event: ReactTouchEvent<HTMLDivElement>) => {
+    const state = dragRef.current;
+    if (!state.active || state.fromHandle) return;
+    const touch = event.touches[0];
+    if (!touch) return;
+
+    const dy = touch.clientY - state.startY;
+    const dx = touch.clientX - state.startX;
+
+    if (!state.locked) {
+      if (dy < -4 || (bodyRef.current && bodyRef.current.scrollTop > 0)) {
+        // User is scrolling down through the sheet content; let native scroll handle it.
+        resetDrag();
+        return;
+      }
+      if (dy > 8 && dy > Math.abs(dx)) {
+        state.locked = true;
+        setIsDragging(true);
+      } else {
+        return;
+      }
+    }
+
+    if (event.cancelable) {
+      event.preventDefault();
+    }
+    state.lastY = touch.clientY;
+    state.lastTime = performance.now();
+    setDragY(Math.max(0, dy));
+  };
+
+  const handleBodyTouchEnd = () => {
+    const state = dragRef.current;
+    if (!state.active || state.fromHandle) return;
+    finishDrag();
+  };
+
+  const handleBodyTouchCancel = () => {
+    const state = dragRef.current;
+    if (!state.active || state.fromHandle) return;
+    resetDrag();
+  };
 
   useEffect(() => {
     setCopied(false);
@@ -141,27 +392,66 @@ export function CompanyDrawer({
     }
   };
 
+  const mobileSheetActive = !isDesktopViewport() && (isDragging || dragY > 0 || isDismissing);
+  const sheetHeightForScrim = sheetRef.current?.getBoundingClientRect().height || 400;
+  const sheetStyle: CSSProperties | undefined = mobileSheetActive
+    ? {
+        transform: isDismissing ? 'translate3d(0, 100%, 0)' : `translate3d(0, ${dragY}px, 0)`,
+        transition: isDragging
+          ? 'none'
+          : isDismissing
+            ? `transform ${DISMISS_ANIMATION_MS}ms ease-out`
+            : 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)',
+        willChange: 'transform',
+      }
+    : undefined;
+  const scrimStyle: CSSProperties | undefined = mobileSheetActive
+    ? {
+        opacity: isDismissing
+          ? 0
+          : Math.max(0, 1 - dragY / Math.max(sheetHeightForScrim, 240)),
+        transition: isDragging ? 'none' : `opacity ${DISMISS_ANIMATION_MS}ms ease-out`,
+      }
+    : undefined;
+
   return (
     <>
       {/* Mobile-only subtle scrim so tapping outside bottom sheet closes it */}
       <div
         className="fixed inset-0 z-30 bg-slate-900/25 sm:hidden"
+        style={scrimStyle}
         onClick={onClose}
         aria-hidden="true"
       />
 
       <aside
+        ref={sheetRef}
         role="dialog"
         aria-labelledby={headingId}
+        style={sheetStyle}
         className="fixed inset-x-0 bottom-0 z-40 flex max-h-[82svh] flex-col overflow-hidden rounded-t-2xl border-t border-slate-200 bg-white shadow-2xl shadow-slate-900/20 overscroll-contain sm:inset-x-auto sm:top-0 sm:right-0 sm:bottom-0 sm:max-h-none sm:w-[410px] sm:rounded-t-none sm:rounded-l-2xl sm:border-t-0 sm:border-l"
       >
         {/* Mobile bottom-sheet drag handle indicator */}
-        <div className="flex justify-center pt-2 pb-1 sm:hidden" aria-hidden="true">
-          <span className="h-1 w-10 rounded-full bg-slate-300" />
+        <div
+          data-testid="company-drawer-drag-handle"
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerCancel}
+          className="flex cursor-grab touch-none select-none justify-center pt-2.5 pb-2 active:cursor-grabbing sm:hidden"
+          aria-hidden="true"
+        >
+          <span className="h-1.5 w-11 rounded-full bg-slate-300" />
         </div>
 
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 pt-3 pb-4 sm:pt-5">
+        <div
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerCancel}
+          className="flex touch-pan-x items-start justify-between gap-3 border-b border-slate-100 px-5 pt-2.5 pb-4 sm:touch-auto sm:pt-5"
+        >
           <div className="min-w-0 flex-1">
             <div className="mb-2 flex flex-wrap items-center gap-1.5">
               {catMeta && (
@@ -216,7 +506,14 @@ export function CompanyDrawer({
         </div>
 
         {/* Scrollable body */}
-        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
+        <div
+          ref={bodyRef}
+          onTouchStart={handleBodyTouchStart}
+          onTouchMove={handleBodyTouchMove}
+          onTouchEnd={handleBodyTouchEnd}
+          onTouchCancel={handleBodyTouchCancel}
+          className="flex-1 space-y-5 overflow-y-auto overscroll-y-contain px-5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]"
+        >
           {/* Sentral godkjenning card */}
           {contractor.isApproved && (
             <section className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5">

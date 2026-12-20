@@ -1,5 +1,5 @@
-import { render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ContractorRecord } from '@norsk-entreprenor-kart/shared';
 import { fetchBrregDetail } from '../services/brreg.ts';
 import { CompanyDrawer } from './CompanyDrawer.tsx';
@@ -29,8 +29,19 @@ const baseContractor: ContractorRecord = {
 };
 
 describe('CompanyDrawer MVA status', () => {
+  const originalMatchMedia = window.matchMedia;
+
   beforeEach(() => {
     vi.resetAllMocks();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      configurable: true,
+      value: originalMatchMedia,
+    });
   });
 
   it('preserves parent-inherited MVA registration when a branch returns false from Brreg', async () => {
@@ -196,5 +207,137 @@ describe('CompanyDrawer MVA status', () => {
     await waitFor(() => {
       expect(screen.getByText('Industriveien 10, 0155 OSLO')).toBeInTheDocument();
     });
+  });
+
+  const dispatchPointer = (
+    target: HTMLElement,
+    type: 'pointerdown' | 'pointermove' | 'pointerup',
+    opts: { pointerId: number; clientX: number; clientY: number; pointerType?: string }
+  ) => {
+    const event = new MouseEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      clientX: opts.clientX,
+      clientY: opts.clientY,
+      button: 0,
+    });
+    Object.defineProperty(event, 'pointerId', { value: opts.pointerId });
+    Object.defineProperty(event, 'pointerType', { value: opts.pointerType ?? 'touch' });
+    fireEvent(target, event);
+  };
+
+  it('closes on mobile when dragged down past threshold on the grab handle', async () => {
+    vi.mocked(fetchBrregDetail).mockResolvedValue({
+      orgnr: baseContractor.orgnr,
+      navn: baseContractor.name,
+      fetchedLive: false,
+    });
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      configurable: true,
+      value: vi.fn((query: string) => ({
+        matches: query.includes('prefers-reduced-motion'),
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    });
+
+    const onClose = vi.fn();
+    render(
+      <CompanyDrawer
+        contractor={baseContractor}
+        lang="no"
+        isShortlisted={false}
+        onToggleShortlist={() => {}}
+        onClose={onClose}
+      />
+    );
+    await waitFor(() => expect(fetchBrregDetail).toHaveBeenCalledTimes(1));
+
+    const handle = screen.getByTestId('company-drawer-drag-handle');
+    dispatchPointer(handle, 'pointerdown', { pointerId: 1, clientX: 150, clientY: 100 });
+    dispatchPointer(handle, 'pointermove', { pointerId: 1, clientX: 150, clientY: 260 });
+    dispatchPointer(handle, 'pointerup', { pointerId: 1, clientX: 150, clientY: 260 });
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not close on a short slow downward drag on mobile', async () => {
+    vi.mocked(fetchBrregDetail).mockResolvedValue({
+      orgnr: baseContractor.orgnr,
+      navn: baseContractor.name,
+      fetchedLive: false,
+    });
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      configurable: true,
+      value: vi.fn(() => ({
+        matches: false,
+        media: '',
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    });
+
+    const onClose = vi.fn();
+    render(
+      <CompanyDrawer
+        contractor={baseContractor}
+        lang="no"
+        isShortlisted={false}
+        onToggleShortlist={() => {}}
+        onClose={onClose}
+      />
+    );
+    await waitFor(() => expect(fetchBrregDetail).toHaveBeenCalledTimes(1));
+
+    vi.useFakeTimers();
+    const handle = screen.getByTestId('company-drawer-drag-handle');
+    dispatchPointer(handle, 'pointerdown', { pointerId: 1, clientX: 150, clientY: 100 });
+    vi.advanceTimersByTime(400);
+    dispatchPointer(handle, 'pointermove', { pointerId: 1, clientX: 150, clientY: 130 });
+    vi.advanceTimersByTime(400);
+    dispatchPointer(handle, 'pointerup', { pointerId: 1, clientX: 150, clientY: 130 });
+    vi.advanceTimersByTime(300);
+
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('ignores drag-down gesture on desktop viewports', async () => {
+    vi.mocked(fetchBrregDetail).mockResolvedValue({
+      orgnr: baseContractor.orgnr,
+      navn: baseContractor.name,
+      fetchedLive: false,
+    });
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      configurable: true,
+      value: vi.fn((query: string) => ({
+        matches: query.includes('min-width: 640px'),
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    });
+
+    const onClose = vi.fn();
+    render(
+      <CompanyDrawer
+        contractor={baseContractor}
+        lang="no"
+        isShortlisted={false}
+        onToggleShortlist={() => {}}
+        onClose={onClose}
+      />
+    );
+    await waitFor(() => expect(fetchBrregDetail).toHaveBeenCalledTimes(1));
+
+    const handle = screen.getByTestId('company-drawer-drag-handle');
+    dispatchPointer(handle, 'pointerdown', { pointerId: 1, clientX: 150, clientY: 100 });
+    dispatchPointer(handle, 'pointermove', { pointerId: 1, clientX: 150, clientY: 280 });
+    dispatchPointer(handle, 'pointerup', { pointerId: 1, clientX: 150, clientY: 280 });
+
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
