@@ -7,6 +7,7 @@ import type {
   MinTiltaksklasse,
 } from '../types/contracts.ts';
 import { getMessages } from '../i18n/index.ts';
+import { useHorizontalSwipeClose } from '../hooks/useHorizontalSwipeClose.ts';
 import { CategoryBadge } from './CategoryIcon.tsx';
 
 const SIZE_OPTIONS: readonly CompanySizeFilter[] = [
@@ -44,6 +45,13 @@ export function FilterDrawer({
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const [isMobile, setIsMobile] = useState(false);
+  const { panelRef, panelStyle, backdropStyle, handlers: swipeHandlers } =
+    useHorizontalSwipeClose({
+      open,
+      direction: 'left',
+      mobileOnly: true,
+      onClose,
+    });
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
@@ -85,16 +93,20 @@ export function FilterDrawer({
       {/* Mobile-only backdrop so desktop remains non-blocking over the map */}
       <div
         className="pointer-events-auto fixed inset-0 bg-slate-900/30 backdrop-blur-[1px] sm:hidden"
+        style={backdropStyle}
         onClick={onClose}
         aria-hidden="true"
       />
 
       <aside
+        ref={panelRef}
         id="filter-drawer"
         role="dialog"
         aria-modal={isMobile ? true : undefined}
         aria-labelledby={titleId}
-        className="pointer-events-auto relative z-10 flex h-[100svh] w-full max-w-[320px] flex-col border-r border-slate-200 bg-white/95 shadow-2xl shadow-slate-900/20 backdrop-blur-md overscroll-contain sm:fixed sm:top-[68px] sm:bottom-14 sm:left-4 sm:h-auto sm:w-[328px] sm:max-w-[328px] sm:rounded-2xl sm:border"
+        style={panelStyle}
+        {...swipeHandlers}
+        className="pointer-events-auto relative z-10 flex h-[100svh] w-full max-w-[320px] touch-pan-y flex-col border-r border-slate-200 bg-white/95 shadow-2xl shadow-slate-900/20 backdrop-blur-md overscroll-contain sm:fixed sm:top-[68px] sm:bottom-14 sm:left-4 sm:h-auto sm:w-[328px] sm:max-w-[328px] sm:touch-auto sm:rounded-2xl sm:border"
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3.5">
@@ -349,7 +361,7 @@ export function FilterDrawer({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center gap-2 border-t border-slate-100 px-4 py-3">
+        <div className="flex items-center gap-2 border-t border-slate-100 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
           <button
             type="button"
             onClick={onResetAll}
