@@ -504,11 +504,13 @@ export function MapView({
         return;
       }
 
+      const hitPad =
+        typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches ? 18 : 10;
       let pointHits = map.getLayer(UNCLUSTERED_LAYER_ID)
         ? map.queryRenderedFeatures(
             [
-              [event.point.x - 10, event.point.y - 10],
-              [event.point.x + 10, event.point.y + 10],
+              [event.point.x - hitPad, event.point.y - hitPad],
+              [event.point.x + hitPad, event.point.y + hitPad],
             ],
             { layers: [UNCLUSTERED_LAYER_ID] }
           )

@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef } from 'react';
 import { Award, Star, Trash2, X } from 'lucide-react';
-import { CATEGORY_BY_ID } from '@norsk-entreprenor-kart/shared';
 import type { ShortlistDrawerProps } from '../types/contracts.ts';
 import { getMessages } from '../i18n/index.ts';
+import { useHorizontalSwipeClose } from '../hooks/useHorizontalSwipeClose.ts';
 import { CategoryBadge } from './CategoryIcon.tsx';
 
 export function ShortlistDrawer({
@@ -17,6 +17,13 @@ export function ShortlistDrawer({
   const t = getMessages(lang);
   const titleId = useId();
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const { panelRef, panelStyle, backdropStyle, handlers: swipeHandlers } =
+    useHorizontalSwipeClose({
+      open,
+      direction: 'right',
+      mobileOnly: true,
+      onClose,
+    });
 
   useEffect(() => {
     if (!open) return;
@@ -41,16 +48,20 @@ export function ShortlistDrawer({
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-slate-900/30 backdrop-blur-[1px]"
+        style={backdropStyle}
         onClick={onClose}
         aria-hidden="true"
       />
 
       {/* Drawer panel */}
       <aside
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative z-10 flex h-full w-full max-w-sm flex-col border-l border-slate-200 bg-white shadow-2xl shadow-slate-900/20 overscroll-contain"
+        style={panelStyle}
+        {...swipeHandlers}
+        className="relative z-10 flex h-[100svh] w-full max-w-sm touch-pan-y flex-col border-l border-slate-200 bg-white shadow-2xl shadow-slate-900/20 overscroll-contain sm:h-full sm:touch-auto"
       >
         <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
           <div className="flex items-center gap-2.5">
@@ -88,7 +99,6 @@ export function ShortlistDrawer({
           ) : (
             <ul className="space-y-2">
               {contractors.map((contractor) => {
-                const catMeta = CATEGORY_BY_ID[contractor.cat];
                 return (
                   <li
                     key={contractor.orgnr}
@@ -136,7 +146,7 @@ export function ShortlistDrawer({
         </div>
 
         {contractors.length > 0 && (
-          <div className="border-t border-slate-100 px-5 py-3">
+          <div className="border-t border-slate-100 px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
             <button
               type="button"
               onClick={onClearAll}

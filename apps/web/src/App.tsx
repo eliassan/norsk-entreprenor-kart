@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Bookmark, RefreshCw } from 'lucide-react';
+import { AlertTriangle, Bookmark, Info, RefreshCw, X } from 'lucide-react';
 import {
   unpackContractor,
   type CategoryId,
@@ -88,6 +88,28 @@ export default function App() {
   const [loading, setLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadSeq, setReloadSeq] = useState<number>(0);
+  const [attributionOpen, setAttributionOpen] = useState<boolean>(false);
+  const footerRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!attributionOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (footerRef.current && !footerRef.current.contains(event.target as Node)) {
+        setAttributionOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setAttributionOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [attributionOpen]);
 
   const [worker, setWorker] = useState<Worker | null>(null);
   const [datasetReady, setDatasetReady] = useState<boolean>(false);
@@ -427,6 +449,107 @@ export default function App() {
     lang === 'en' ? 'https://data.norge.no/nlod/en/2.0' : 'https://data.norge.no/nlod/no/2.0';
   const footerLinkClass = 'underline-offset-2 hover:underline focus-visible:underline';
 
+  const renderAttributionLinks = () => (
+    <>
+      <a
+        href="https://www.openstreetmap.org/copyright"
+        target="_blank"
+        rel="noopener noreferrer"
+        className={footerLinkClass}
+      >
+        {lang === 'en' ? '© OpenStreetMap contributors' : '© OpenStreetMap-bidragsytere'}
+      </a>
+      {' · '}
+      <a
+        href="https://openfreemap.org"
+        target="_blank"
+        rel="noopener noreferrer"
+        className={footerLinkClass}
+      >
+        OpenFreeMap
+      </a>
+      {' · '}
+      <a
+        href="https://openmaptiles.org/"
+        target="_blank"
+        rel="noopener noreferrer"
+        className={footerLinkClass}
+      >
+        © OpenMapTiles
+      </a>
+      {attributionDate && (
+        <>
+          {' · Data: '}
+          <a
+            href="https://data.brreg.no"
+            target="_blank"
+            rel="noopener noreferrer"
+            className={footerLinkClass}
+          >
+            Brønnøysundregistrene
+          </a>
+          {' ('}
+          <a
+            href={nlodUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={footerLinkClass}
+          >
+            NLOD 2.0
+          </a>
+          {'), '}
+          <a
+            href="https://www.geonorge.no"
+            target="_blank"
+            rel="noopener noreferrer"
+            className={footerLinkClass}
+          >
+            Kartverket
+          </a>
+          {' ('}
+          <a
+            href="https://creativecommons.org/licenses/by/4.0/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className={footerLinkClass}
+          >
+            CC BY 4.0
+          </a>
+          {'), '}
+          <a
+            href="https://sgregister.dibk.no"
+            target="_blank"
+            rel="noopener noreferrer"
+            className={footerLinkClass}
+          >
+            {lang === 'en' ? 'Source: DiBK' : 'Datakilde: DiBK'}
+          </a>
+          {lang === 'en'
+            ? ` (fetched ${attributionDate}, `
+            : ` (hentet ${attributionDate}, `}
+          <a
+            href="https://creativecommons.org/licenses/by/4.0/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className={footerLinkClass}
+          >
+            CC BY 4.0
+          </a>
+          {')'}
+        </>
+      )}
+      {' · '}
+      <a
+        href="https://github.com/eliassan/norsk-entreprenor-kart#data-freshness--privacy"
+        target="_blank"
+        rel="noopener noreferrer"
+        className={footerLinkClass}
+      >
+        {lang === 'en' ? 'Privacy' : 'Personvern'}
+      </a>
+    </>
+  );
+
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-slate-100 text-slate-900">
       <main className="relative h-full w-full">
@@ -576,105 +699,49 @@ export default function App() {
               </div>
             )}
 
-            <footer className="flex w-full justify-center pr-11 sm:pr-0">
-              <p className="pointer-events-auto max-w-full rounded-xl bg-white/90 px-3 py-1 text-center text-[11px] leading-snug text-slate-700 shadow-sm ring-1 ring-slate-900/10 backdrop-blur-sm">
-                <a
-                  href="https://www.openstreetmap.org/copyright"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={footerLinkClass}
-                >
-                  {lang === 'en' ? '© OpenStreetMap contributors' : '© OpenStreetMap-bidragsytere'}
-                </a>
-                {' · '}
-                <a
-                  href="https://openfreemap.org"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={footerLinkClass}
-                >
-                  OpenFreeMap
-                </a>
-                {' · '}
-                <a
-                  href="https://openmaptiles.org/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={footerLinkClass}
-                >
-                  © OpenMapTiles
-                </a>
-                {attributionDate && (
-                  <>
-                    {' · Data: '}
-                    <a
-                      href="https://data.brreg.no"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={footerLinkClass}
-                    >
-                      Brønnøysundregistrene
-                    </a>
-                    {' ('}
-                    <a
-                      href={nlodUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={footerLinkClass}
-                    >
-                      NLOD 2.0
-                    </a>
-                    {'), '}
-                    <a
-                      href="https://www.geonorge.no"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={footerLinkClass}
-                    >
-                      Kartverket
-                    </a>
-                    {' ('}
-                    <a
-                      href="https://creativecommons.org/licenses/by/4.0/"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={footerLinkClass}
-                    >
-                      CC BY 4.0
-                    </a>
-                    {'), '}
-                    <a
-                      href="https://sgregister.dibk.no"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={footerLinkClass}
-                    >
-                      {lang === 'en' ? 'Source: DiBK' : 'Datakilde: DiBK'}
-                    </a>
-                    {lang === 'en'
-                      ? ` (fetched ${attributionDate}, `
-                      : ` (hentet ${attributionDate}, `}
-                    <a
-                      href="https://creativecommons.org/licenses/by/4.0/"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={footerLinkClass}
-                    >
-                      CC BY 4.0
-                    </a>
-                    {')'}
-                  </>
-                )}
-                {' · '}
-                <a
-                  href="https://github.com/eliassan/norsk-entreprenor-kart#data-freshness--privacy"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={footerLinkClass}
-                >
-                  {lang === 'en' ? 'Privacy' : 'Personvern'}
-                </a>
+            <footer ref={footerRef} className="flex w-full justify-start sm:justify-center">
+              <p className="pointer-events-auto hidden max-w-full rounded-xl bg-white/90 px-3 py-1 text-center text-[11px] leading-snug text-slate-700 shadow-sm ring-1 ring-slate-900/10 backdrop-blur-sm sm:block">
+                {renderAttributionLinks()}
               </p>
+
+              <div className="pointer-events-auto relative sm:hidden">
+                <button
+                  type="button"
+                  aria-expanded={attributionOpen}
+                  aria-controls="mobile-attribution-popover"
+                  onClick={() => setAttributionOpen((prev) => !prev)}
+                  className="inline-flex min-h-8 items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-medium text-slate-700 shadow-sm ring-1 ring-slate-900/10 backdrop-blur-sm transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-blue-600"
+                >
+                  <Info className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+                  <span>© OSM · Info</span>
+                </button>
+
+                {attributionOpen && (
+                  <div
+                    id="mobile-attribution-popover"
+                    role="region"
+                    aria-label={
+                      lang === 'en' ? 'Data sources and attribution' : 'Datakilder og lisens'
+                    }
+                    className="absolute bottom-full left-0 mb-2 w-[min(calc(100vw-20px),360px)] rounded-xl border border-slate-200 bg-white/95 p-3 text-[11px] leading-relaxed text-slate-700 shadow-xl ring-1 ring-slate-900/5 backdrop-blur-md"
+                  >
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <span className="font-semibold text-slate-900">
+                        {lang === 'en' ? 'Data sources & license' : 'Datakilder og lisens'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setAttributionOpen(false)}
+                        aria-label={lang === 'en' ? 'Close' : 'Lukk'}
+                        className="flex h-6 w-6 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-blue-600"
+                      >
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                    <p>{renderAttributionLinks()}</p>
+                  </div>
+                )}
+              </div>
             </footer>
           </div>
         </div>

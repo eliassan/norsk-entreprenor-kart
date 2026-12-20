@@ -373,6 +373,17 @@ describe('App', () => {
     await user.click(screen.getByRole('button', { name: 'NO' }));
     expect(document.documentElement.lang).toBe('nb');
     expect(footer).toHaveTextContent(formatAttribution('no', mockDataset.generatedAt));
+
+    // Verify mobile collapsible attribution pill toggles popover with clickable links
+    const infoBtn = screen.getByRole('button', { name: /© OSM · Info/i });
+    expect(infoBtn).toHaveAttribute('aria-expanded', 'false');
+    await user.click(infoBtn);
+    expect(infoBtn).toHaveAttribute('aria-expanded', 'true');
+    const popover = document.getElementById('mobile-attribution-popover');
+    expect(popover).toBeInTheDocument();
+    expect(popover?.querySelector(privacyLinkSelector)).toHaveTextContent('Personvern');
+    await user.click(screen.getByRole('button', { name: 'Lukk' }));
+    expect(document.getElementById('mobile-attribution-popover')).not.toBeInTheDocument();
   });
 
   it('toggles shortlist drawer and syncs shortlist badge count', async () => {

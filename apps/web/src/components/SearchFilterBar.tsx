@@ -484,11 +484,11 @@ export function SearchFilterBar({
         </div>
       )}
 
-      {/* Conditional Row 2: Active filter pills + live filtered count (hidden by default when unfiltered) */}
+      {/* Conditional Row 2: Active filter pills + live filtered count (horizontally scrollable on mobile, wrapping on desktop) */}
       {(categories.length > 0 || sgOnly || minTk !== null || size !== 'all' || mvaOnly) && (
         <div
           aria-live="polite"
-          className={`pointer-events-auto flex w-fit max-w-full flex-wrap items-center gap-1.5 ${
+          className={`pointer-events-auto flex w-full max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:w-fit sm:flex-wrap sm:overflow-visible sm:pb-0 ${
             filterOpen ? 'sm:ml-[344px]' : ''
           }`}
         >
@@ -502,7 +502,7 @@ export function SearchFilterBar({
                 type="button"
                 onClick={() => onToggleCategory(catId)}
                 aria-label={t.filters.removeFilter(label)}
-                className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-slate-900 bg-slate-900 px-2.5 py-0.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-blue-600"
+                className="inline-flex min-h-7 shrink-0 items-center gap-1.5 rounded-full border border-slate-900 bg-slate-900 px-2.5 py-0.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-blue-600"
               >
                 <CategoryBadge cat={catId} size="xs" />
                 <span>{label}</span>
@@ -516,7 +516,7 @@ export function SearchFilterBar({
               type="button"
               onClick={onToggleSgOnly}
               aria-label={t.filters.removeFilter(t.search.sgToggleShort)}
-              className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-amber-500 bg-amber-500 px-2.5 py-0.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-amber-600 focus-visible:outline-2 focus-visible:outline-blue-600"
+              className="inline-flex min-h-7 shrink-0 items-center gap-1.5 rounded-full border border-amber-500 bg-amber-500 px-2.5 py-0.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-amber-600 focus-visible:outline-2 focus-visible:outline-blue-600"
             >
               <span>
                 {t.search.sgToggleShort}
@@ -531,7 +531,7 @@ export function SearchFilterBar({
               type="button"
               onClick={() => onChangeSize('all')}
               aria-label={t.filters.removeFilter(t.filters.sizes[size])}
-              className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-slate-900 bg-slate-900 px-2.5 py-0.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-blue-600"
+              className="inline-flex min-h-7 shrink-0 items-center gap-1.5 rounded-full border border-slate-900 bg-slate-900 px-2.5 py-0.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-blue-600"
             >
               <span>{t.filters.sizes[size]}</span>
               <X className="h-3 w-3 opacity-80" aria-hidden="true" />
@@ -543,14 +543,14 @@ export function SearchFilterBar({
               type="button"
               onClick={onToggleMvaOnly}
               aria-label={t.filters.removeFilter(t.filters.mvaPill)}
-              className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-blue-600 bg-blue-600 px-2.5 py-0.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-blue-600"
+              className="inline-flex min-h-7 shrink-0 items-center gap-1.5 rounded-full border border-blue-600 bg-blue-600 px-2.5 py-0.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-blue-600"
             >
               <span>{t.filters.mvaPill}</span>
               <X className="h-3 w-3 opacity-85" aria-hidden="true" />
             </button>
           )}
 
-          <span className="rounded-full border border-slate-200/80 bg-white/95 px-2.5 py-0.5 text-xs font-medium text-slate-600 shadow-sm backdrop-blur-md">
+          <span className="shrink-0 rounded-full border border-slate-200/80 bg-white/95 px-2.5 py-0.5 text-xs font-medium text-slate-600 shadow-sm backdrop-blur-md">
             {totalCount > 0 ? t.search.countShowing(filteredCount, totalCount) : t.search.countLoading}
           </span>
 
@@ -558,7 +558,7 @@ export function SearchFilterBar({
             <button
               type="button"
               onClick={onResetAllFilters}
-              className="inline-flex min-h-7 items-center rounded-full border border-slate-200/90 bg-white/95 px-2.5 py-0.5 text-xs font-medium text-slate-700 shadow-sm backdrop-blur-md transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-600"
+              className="inline-flex min-h-7 shrink-0 items-center rounded-full border border-slate-200/90 bg-white/95 px-2.5 py-0.5 text-xs font-medium text-slate-700 shadow-sm backdrop-blur-md transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-600"
             >
               {t.filters.resetAll}
             </button>
