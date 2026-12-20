@@ -1,6 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
   <rect width="64" height="64" rx="14" fill="#0f172a"/>
-  <path d="M32 10c-10.5 0-19 8.2-19 18.4 0 13.6 19 25.6 19 25.6s19-12 19-25.6C51 18.2 42.5 10 32 10z" fill="#f59e0b"/>
-  <circle cx="32" cy="28" r="8" fill="#ffffff"/>
-  <circle cx="32" cy="28" r="3.5" fill="#0f172a"/>
+  <path d="M32 10c-10.5 0-19 8-19 18 0 12.6 14.5 23.6 17.8 25.9.7.5 1.7.5 2.4 0C36.5 51.6 51 40.6 51 28c0-10-8.5-18-19-18z" fill="#f59e0b"/>
+  <!-- Minimalist white construction hard-hat silhouette -->
+  <path d="M29.4 18.8c0-.7.6-1.3 1.3-1.3h2.6c.7 0 1.3.6 1.3 1.3v1.6c4.2 1.1 7.3 4.8 7.5 9.3l.9.6c.6.4 1 1 1 1.8 0 .9-.6 1.7-1.4 2l-2.3.9c-.4.2-.8.3-1.3.3H25c-.5 0-.9-.1-1.3-.3l-2.3-.9c-.8-.3-1.4-1.1-1.4-2 0-.8.4-1.4 1-1.8l.9-.6c.2-4.5 3.3-8.2 7.5-9.3v-1.6z" fill="#ffffff"/>
+  <path d="M27.3 20.6l1 6.3M36.7 20.6l-1 6.3" stroke="#f59e0b" stroke-width="1.35" stroke-linecap="round"/>
+  <path d="M23.6 31.3c5.6 1.4 11.2 1.4 16.8 0" stroke="#f59e0b" stroke-width="1.4" stroke-linecap="round" fill="none"/>
 </svg>
