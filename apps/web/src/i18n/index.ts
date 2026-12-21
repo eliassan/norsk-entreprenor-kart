@@ -94,6 +94,10 @@ export interface Messages {
     resetAll: string;
     showResults: (count: number) => string;
     removeFilter: (label: string) => string;
+    legendHeading: string;
+    legendExact: string;
+    legendApprox: string;
+    legendPostalHub: string;
   };
 }
 
@@ -197,6 +201,10 @@ export const MESSAGES: Record<Language, Messages> = {
       resetAll: 'Nullstill filtre',
       showResults: (count) => `Vis ${count.toLocaleString('nb-NO')} entreprenører`,
       removeFilter: (label) => `Fjern filter ${label}`,
+      legendHeading: 'Kartsymboler',
+      legendExact: 'Eksakt gateadresse',
+      legendApprox: 'Postnummerområde (ENK / omtrentlig)',
+      legendPostalHub: 'Flere i samme postnummerområde',
     },
   },
   en: {
@@ -298,6 +306,10 @@ export const MESSAGES: Record<Language, Messages> = {
       resetAll: 'Reset filters',
       showResults: (count) => `Show ${count.toLocaleString('en-US')} contractors`,
       removeFilter: (label) => `Remove filter ${label}`,
+      legendHeading: 'Map symbols',
+      legendExact: 'Exact street address',
+      legendApprox: 'Postal area (sole proprietor / approx.)',
+      legendPostalHub: 'Multiple in same postal area',
     },
   },
 };

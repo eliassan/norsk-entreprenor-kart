@@ -46,6 +46,7 @@ export function OverlapPopover({
   contractors,
   position,
   lang,
+  totalCount,
   onSelect,
   onClose,
 }: OverlapPopoverProps) {
@@ -106,10 +107,32 @@ export function OverlapPopover({
     return null;
   }
 
-  const headingText =
-    lang === 'en'
-      ? `${contractors.length} contractors at this location`
-      : `${contractors.length} entreprenører på samme sted`;
+  const displayCount = Math.max(contractors.length, totalCount ?? 0);
+  const allApprox =
+    contractors.length > 0 && contractors.every((c) => c.isApproxCoords);
+  const uniquePoststeder = new Set(
+    contractors.map((c) => c.poststed).filter(Boolean)
+  );
+  const sharedPoststed =
+    uniquePoststeder.size === 1 ? [...uniquePoststeder][0] : null;
+
+  const headingText = allApprox
+    ? sharedPoststed
+      ? lang === 'en'
+        ? `${displayCount} contractors in ${sharedPoststed}`
+        : `${displayCount} entreprenører i ${sharedPoststed}`
+      : lang === 'en'
+        ? `${displayCount} contractors in this area`
+        : `${displayCount} entreprenører i området`
+    : lang === 'en'
+      ? `${displayCount} contractors at this location`
+      : `${displayCount} entreprenører på samme sted`;
+
+  const subtitleText = allApprox
+    ? lang === 'en'
+      ? 'Approximate location (postal area)'
+      : 'Omtrentlig plassering (postnummerområde)'
+    : null;
 
   const closeLabel = lang === 'en' ? 'Close list' : 'Lukk liste';
 
@@ -120,12 +143,17 @@ export function OverlapPopover({
       aria-labelledby={titleId}
       tabIndex={-1}
       style={{ left: `${coords.left}px`, top: `${coords.top}px` }}
-      className="fixed z-30 w-[min(320px,calc(100vw-24px))] overflow-hidden rounded-xl border border-slate-200 bg-white/95 shadow-xl backdrop-blur-md focus:outline-none"
+      className="fixed z-40 w-[min(320px,calc(100vw-24px))] overflow-hidden rounded-xl border border-slate-200 bg-white/95 shadow-xl backdrop-blur-md focus:outline-none"
     >
-      <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 bg-slate-50/90 px-3 py-2">
-        <h2 id={titleId} className="text-xs font-semibold text-slate-800">
-          {headingText}
-        </h2>
+      <div className="flex items-start justify-between gap-2 border-b border-slate-200/80 bg-slate-50/90 px-3 py-2">
+        <div className="min-w-0">
+          <h2 id={titleId} className="text-xs font-semibold text-slate-800">
+            {headingText}
+          </h2>
+          {subtitleText && (
+            <p className="mt-0.5 text-[11px] text-slate-500">{subtitleText}</p>
+          )}
+        </div>
         <button
           type="button"
           onClick={onClose}
@@ -178,6 +206,18 @@ export function OverlapPopover({
                       <Users className="h-3 w-3 shrink-0" aria-hidden="true" />
                       <span>{empText}</span>
                     </span>
+                    {contractor.isEnk ? (
+                      <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                        ENK
+                      </span>
+                    ) : (
+                      contractor.isApproxCoords &&
+                      !allApprox && (
+                        <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                          {lang === 'en' ? 'Approx.' : 'Omtrentlig'}
+                        </span>
+                      )
+                    )}
                     {contractor.isApproved && (
                       <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-1.5 py-0.5 font-medium text-amber-800">
                         <Award className="h-3 w-3 shrink-0 text-amber-600" aria-hidden="true" />
@@ -191,6 +231,13 @@ export function OverlapPopover({
           );
         })}
       </ul>
+      {displayCount > contractors.length && (
+        <div className="border-t border-slate-200/80 bg-slate-50/90 px-3 py-1.5 text-center text-[11px] font-medium text-slate-500">
+          {lang === 'en'
+            ? `Showing ${contractors.length} of ${displayCount}`
+            : `Viser ${contractors.length} av ${displayCount}`}
+        </div>
+      )}
     </div>
   );
 }

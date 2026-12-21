@@ -5,6 +5,8 @@ export type Language = 'no' | 'en';
 export type CompanySizeFilter = 'all' | 'solo' | 'small' | 'medium' | 'large';
 export type MinTiltaksklasse = null | 1 | 2 | 3;
 export type CategoryCounts = Record<CategoryId, number>;
+export type ClusterSource = 'overview' | 'exact' | 'approx';
+export type ClusterKind = 'exact' | 'approx' | 'mixed';
 
 export interface MapViewport {
   lat: number;
@@ -94,8 +96,19 @@ export type WorkerRequest =
       bbox: [number, number, number, number];
       zoom: number;
     }
-  | { type: 'GET_EXPANSION_ZOOM'; requestId: number; clusterId: number }
-  | { type: 'GET_LEAVES'; requestId: number; clusterId: number; limit?: number }
+  | {
+      type: 'GET_EXPANSION_ZOOM';
+      requestId: number;
+      clusterId: number;
+      clusterSource?: ClusterSource;
+    }
+  | {
+      type: 'GET_LEAVES';
+      requestId: number;
+      clusterId: number;
+      limit?: number;
+      clusterSource?: ClusterSource;
+    }
   | { type: 'SEARCH'; requestId: number; query: string; limit?: number };
 
 export interface ClusterFeatureProperties {
@@ -103,6 +116,12 @@ export interface ClusterFeatureProperties {
   cluster_id: number;
   point_count: number;
   point_count_abbreviated: string | number;
+  clusterSource?: ClusterSource;
+  clusterKind?: ClusterKind;
+  isSameSpot?: boolean;
+  approxCount?: number;
+  enkCount?: number;
+  poststed?: string;
 }
 
 export interface PointFeatureProperties {
@@ -115,6 +134,9 @@ export interface PointFeatureProperties {
   isApproved: boolean;
   sgMaxClass: 0 | 1 | 2 | 3;
   labelPriority: number;
+  isApproxCoords: boolean;
+  isEnk: boolean;
+  poststed: string;
 }
 
 export interface MapClusterFeature {
@@ -158,6 +180,7 @@ export interface OverlapPopoverProps {
   contractors: ContractorRecord[];
   position: { x: number; y: number };
   lang: Language;
+  totalCount?: number;
   onSelect: (contractor: ContractorRecord) => void;
   onClose: () => void;
 }

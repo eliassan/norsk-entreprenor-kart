@@ -136,6 +136,13 @@ export function SearchFilterBar({
   }, []);
 
   const selectDropdownItem = (item: DropdownItem) => {
+    inputRef.current?.blur();
+    if (
+      document.activeElement instanceof HTMLElement &&
+      rootRef.current?.contains(document.activeElement)
+    ) {
+      document.activeElement.blur();
+    }
     if (item.type === 'contractor') {
       setQuery(item.hit.name);
       setIsOpen(false);
@@ -224,42 +231,39 @@ export function SearchFilterBar({
   return (
     <div
       ref={rootRef}
-      className="pointer-events-none flex w-full flex-col items-start gap-2"
+      className="pointer-events-none flex w-full flex-col items-center gap-2"
     >
-      {/* Row 1 (desktop single row; mobile: Row 1 = full-width search + near me, Row 2 = Filter + Language + Shortlist) */}
-      <div className="relative z-20 flex w-full flex-wrap items-center justify-between gap-1.5 sm:flex-nowrap sm:gap-2">
+      {/* Unified Top-Center Floating Dock */}
+      <div className="pointer-events-auto relative z-20 flex w-full flex-wrap items-center justify-between gap-1.5 rounded-2xl border border-slate-200/90 bg-white/95 p-1.5 shadow-xl shadow-slate-900/15 backdrop-blur-md sm:w-fit sm:max-w-full sm:flex-nowrap sm:justify-center sm:gap-1.5 sm:p-1.5">
         {onToggleFilterDrawer && (
-          <button
-            type="button"
-            onClick={onToggleFilterDrawer}
-            aria-expanded={filterOpen}
-            aria-controls="filter-drawer"
-            aria-label={filterOpen ? t.filters.closeLabel : t.filters.openLabel}
-            title={t.filters.buttonLabel}
-            className={`order-2 pointer-events-auto flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium shadow-lg shadow-slate-900/10 backdrop-blur-md transition-colors focus-visible:outline-2 focus-visible:outline-blue-600 sm:order-1 ${
-              filterOpen || activeFilterCount > 0
-                ? 'border-slate-900 bg-slate-900 text-white hover:bg-slate-800'
-                : 'border-slate-200/90 bg-white/95 text-slate-700 hover:bg-slate-50 hover:text-slate-900'
-            }`}
-          >
-            <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{t.filters.buttonLabel}</span>
-            {activeFilterCount > 0 && (
-              <span
-                className={`inline-flex min-w-4.5 items-center justify-center rounded-full px-1 py-0.5 text-[10px] font-bold leading-none ${
-                  filterOpen || activeFilterCount > 0
-                    ? 'bg-amber-400 text-slate-950'
-                    : 'bg-slate-900 text-white'
-                }`}
-              >
-                {activeFilterCount}
-              </span>
-            )}
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={onToggleFilterDrawer}
+              aria-expanded={filterOpen}
+              aria-controls="filter-drawer"
+              aria-label={filterOpen ? t.filters.closeLabel : t.filters.openLabel}
+              title={t.filters.buttonLabel}
+              className={`order-2 flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-blue-600 sm:order-1 ${
+                filterOpen || activeFilterCount > 0
+                  ? 'border-slate-900 bg-slate-900 text-white hover:bg-slate-800'
+                  : 'border-transparent bg-slate-100/80 text-slate-700 hover:bg-slate-200/70 hover:text-slate-900'
+              }`}
+            >
+              <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{t.filters.buttonLabel}</span>
+              {activeFilterCount > 0 && (
+                <span className="inline-flex min-w-4.5 items-center justify-center rounded-full bg-amber-400 px-1 py-0.5 text-[10px] font-bold leading-none text-slate-950">
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
+            <span className="hidden h-5 w-px shrink-0 bg-slate-200/90 sm:order-2 sm:block" aria-hidden="true" />
+          </>
         )}
 
-        <div className="order-1 pointer-events-auto relative flex w-full min-w-0 items-center gap-1.5 sm:order-2 sm:w-auto sm:flex-1 sm:max-w-[520px]">
-          <div className="relative flex min-w-0 flex-1 items-center rounded-xl border border-slate-200/90 bg-white/95 shadow-lg shadow-slate-900/10 backdrop-blur-md focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20">
+        <div className="order-1 relative flex w-full min-w-0 items-center gap-1.5 sm:order-3 sm:w-auto">
+          <div className="relative flex min-w-0 flex-1 items-center rounded-xl border border-slate-200/80 bg-slate-50/90 focus-within:border-blue-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-blue-500/20 sm:w-[240px] sm:flex-none md:w-[310px] lg:w-[380px]">
             <Search
               className="pointer-events-none ml-2.5 h-4 w-4 shrink-0 text-slate-400 sm:ml-3"
               aria-hidden="true"
@@ -311,7 +315,7 @@ export function SearchFilterBar({
                   inputRef.current?.focus();
                 }}
                 aria-label={t.search.clearSearch}
-                className="mr-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-blue-600 sm:mr-1.5"
+                className="mr-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-blue-600 sm:mr-1.5"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -324,14 +328,14 @@ export function SearchFilterBar({
             disabled={locating}
             aria-label={locating ? t.search.nearMeLoading : t.search.nearMe}
             title={t.search.nearMe}
-            className="flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white/95 px-2.5 py-2 text-xs font-medium text-slate-700 shadow-lg shadow-slate-900/10 backdrop-blur-md transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-60 min-[680px]:px-3"
+            className="flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-transparent bg-slate-100/80 px-2.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200/70 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-60 lg:px-3"
           >
             {locating ? (
               <Loader2 className="h-4 w-4 animate-spin text-blue-600" aria-hidden="true" />
             ) : (
               <LocateFixed className="h-4 w-4 text-blue-600" aria-hidden="true" />
             )}
-            <span className="hidden min-[680px]:inline">{t.search.nearMe}</span>
+            <span className="hidden lg:inline">{t.search.nearMe}</span>
           </button>
 
           {/* Grouped autocomplete dropdown anchored directly beneath the search bar */}
@@ -340,7 +344,7 @@ export function SearchFilterBar({
               id={listboxId}
               role="listbox"
               aria-label={t.search.inputLabel}
-              className="pointer-events-auto absolute top-full right-0 left-0 z-30 mt-1.5 max-h-80 overflow-y-auto rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl shadow-slate-900/15 sm:max-w-[440px]"
+              className="pointer-events-auto absolute top-full right-0 left-0 z-30 mt-2.5 max-h-[min(20rem,50dvh)] overflow-y-auto rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl shadow-slate-900/15 sm:w-[min(440px,calc(100vw-32px))]"
             >
             {isSearching && flatItems.length === 0 && (
               <div className="px-3.5 py-2.5 text-xs text-slate-500">{t.search.searching}</div>
@@ -460,9 +464,12 @@ export function SearchFilterBar({
         </div>
 
         {topRightSlot && (
-          <div className="order-3 pointer-events-auto flex shrink-0 items-center gap-1.5 sm:ml-auto sm:gap-2">
-            {topRightSlot}
-          </div>
+          <>
+            <span className="hidden h-5 w-px shrink-0 bg-slate-200/90 sm:order-4 sm:block" aria-hidden="true" />
+            <div className="order-3 flex shrink-0 items-center gap-1.5 sm:order-5 sm:gap-1.5">
+              {topRightSlot}
+            </div>
+          </>
         )}
       </div>
 
@@ -470,7 +477,7 @@ export function SearchFilterBar({
         <div
           role="status"
           aria-live="polite"
-          className="pointer-events-auto flex w-full max-w-[440px] items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50/95 px-3 py-1.5 text-xs text-red-800 shadow-sm backdrop-blur-sm"
+          className="pointer-events-auto mx-auto flex w-full max-w-[440px] items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50/95 px-3 py-1.5 text-xs text-red-800 shadow-sm backdrop-blur-sm"
         >
           <span>{geoError}</span>
           <button
@@ -484,13 +491,11 @@ export function SearchFilterBar({
         </div>
       )}
 
-      {/* Conditional Row 2: Active filter pills + live filtered count (horizontally scrollable on mobile, wrapping on desktop) */}
+      {/* Active filter pills + live filtered count below the top dock */}
       {(categories.length > 0 || sgOnly || minTk !== null || size !== 'all' || mvaOnly) && (
         <div
           aria-live="polite"
-          className={`pointer-events-auto flex w-full max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:w-fit sm:flex-wrap sm:overflow-visible sm:pb-0 ${
-            filterOpen ? 'sm:ml-[344px]' : ''
-          }`}
+          className="pointer-events-auto flex w-full max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:w-fit sm:max-w-[min(100%,860px)] sm:flex-wrap sm:justify-center sm:overflow-visible sm:pb-0"
         >
           {categories.map((catId) => {
             const cat = CATEGORY_BY_ID[catId];

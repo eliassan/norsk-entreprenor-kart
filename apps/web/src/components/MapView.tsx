@@ -11,14 +11,27 @@ import {
   type CategoryId,
   type ContractorRecord,
 } from '@norsk-entreprenor-kart/shared';
-import type { MapViewProps, MapViewport, WorkerResponse } from '../types/contracts.ts';
+import type {
+  ClusterSource,
+  MapViewProps,
+  MapViewport,
+  WorkerResponse,
+} from '../types/contracts.ts';
 import { CategoryBadge, registerCategoryPinSprites } from './CategoryIcon.tsx';
+import {
+  countStackedNeighbors,
+  pickPointHits,
+  resolveClusterExpansion,
+  type PointHitCandidate,
+} from './mapHitTest.ts';
 import { OverlapPopover } from './OverlapPopover.tsx';
 
 const OPENFREEMAP_LIBERTY_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const SOURCE_ID = 'contractors';
 const CLUSTERS_LAYER_ID = 'clusters';
 const CLUSTER_COUNT_LAYER_ID = 'cluster-count';
+const APPROX_CLUSTERS_LAYER_ID = 'approx-clusters';
+const UNCLUSTERED_APPROX_LAYER_ID = 'unclustered-approx-point';
 const UNCLUSTERED_LAYER_ID = 'unclustered-point';
 const UNCLUSTERED_LABEL_LAYER_ID = 'unclustered-point-label';
 const SELECTED_RING_LAYER_ID = 'selected-point-ring';
@@ -35,6 +48,7 @@ type InternalWorkerResponse =
 interface OverlapState {
   contractors: ContractorRecord[];
   position: { x: number; y: number };
+  totalCount?: number;
 }
 
 interface HoverState {
@@ -44,6 +58,9 @@ interface HoverState {
   emp: number;
   isApproved: boolean;
   sgMaxClass: 0 | 1 | 2 | 3;
+  isApproxCoords: boolean;
+  isEnk: boolean;
+  poststed: string;
   extraCount: number;
   x: number;
   y: number;
@@ -63,13 +80,43 @@ function buildSelectedIconSize(selectedOrgnr: string | null): ExpressionSpecific
     'interpolate',
     ['linear'],
     ['zoom'],
-    10,
-    ['case', ['==', ['get', 'orgnr'], target], 1.0, 0.72],
+    8,
+    ['case', ['==', ['get', 'orgnr'], target], 1.1, 0.84],
+    11,
+    ['case', ['==', ['get', 'orgnr'], target], 1.18, 0.94],
     14,
-    ['case', ['==', ['get', 'orgnr'], target], 1.18, 0.92],
+    ['case', ['==', ['get', 'orgnr'], target], 1.3, 1.08],
     17,
-    ['case', ['==', ['get', 'orgnr'], target], 1.28, 1.05],
+    ['case', ['==', ['get', 'orgnr'], target], 1.42, 1.2],
   ];
+}
+
+function parseClusterSource(raw: unknown): ClusterSource {
+  if (raw === 'exact' || raw === 'approx' || raw === 'overview') {
+    return raw;
+  }
+  return 'overview';
+}
+
+function extractPointCandidates(features: readonly MapGeoJSONFeature[]): PointHitCandidate[] {
+  const candidates: PointHitCandidate[] = [];
+  for (const hit of features) {
+    if (hit.geometry?.type !== 'Point') continue;
+    const props = hit.properties;
+    if (!props) continue;
+    const orgnr = String(props.orgnr ?? '');
+    const index = Number(props.index);
+    if (!orgnr || !Number.isInteger(index)) continue;
+    const coords = hit.geometry.coordinates;
+    if (!Array.isArray(coords) || coords.length < 2) continue;
+    candidates.push({
+      orgnr,
+      index,
+      coords: [coords[0], coords[1]],
+      isApproxCoords: props.isApproxCoords === true || props.isApproxCoords === 'true',
+    });
+  }
+  return candidates;
 }
 
 function findPlaceLabelBeforeId(map: maplibregl.Map): string | undefined {
@@ -153,11 +200,13 @@ export function MapView({
         coords: [number, number];
         point: { x: number; y: number };
         currentZoom: number;
+        clusterSource: ClusterSource;
+        totalCount?: number;
       }
     >()
   );
   const pendingLeavesRef = useRef(
-    new Map<number, { point: { x: number; y: number } }>()
+    new Map<number, { point: { x: number; y: number }; totalCount?: number }>()
   );
   const pendingContractorsRef = useRef(
     new Map<number, { point: { x: number; y: number } }>()
@@ -243,13 +292,59 @@ export function MapView({
         });
       }
 
+      if (!map.getLayer(APPROX_CLUSTERS_LAYER_ID)) {
+        map.addLayer(
+          {
+            id: APPROX_CLUSTERS_LAYER_ID,
+            type: 'symbol',
+            source: SOURCE_ID,
+            filter: [
+              'all',
+              ['has', 'point_count'],
+              ['==', ['get', 'clusterKind'], 'approx'],
+            ],
+            layout: {
+              'icon-image': 'approx-hub',
+              'icon-size': [
+                'step',
+                ['get', 'point_count'],
+                1.0,
+                10,
+                1.18,
+                100,
+                1.34,
+                1000,
+                1.52,
+              ],
+              'icon-allow-overlap': true,
+              'icon-ignore-placement': true,
+              'text-field': ['get', 'point_count_abbreviated'],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': 12,
+              'text-allow-overlap': true,
+              'text-ignore-placement': true,
+            },
+            paint: {
+              'text-color': '#ffffff',
+              'text-halo-color': 'rgba(15, 23, 42, 0.45)',
+              'text-halo-width': 1,
+            },
+          },
+          beforeId
+        );
+      }
+
       if (!map.getLayer(CLUSTERS_LAYER_ID)) {
         map.addLayer(
           {
             id: CLUSTERS_LAYER_ID,
             type: 'circle',
             source: SOURCE_ID,
-            filter: ['has', 'point_count'],
+            filter: [
+              'all',
+              ['has', 'point_count'],
+              ['!=', ['get', 'clusterKind'], 'approx'],
+            ],
             paint: {
               'circle-color': [
                 'step',
@@ -265,18 +360,18 @@ export function MapView({
               'circle-radius': [
                 'step',
                 ['get', 'point_count'],
-                13,
+                15,
                 10,
-                16,
+                19,
                 100,
-                20,
+                23,
                 1000,
-                25,
+                28,
               ],
-              'circle-opacity': 0.68,
-              'circle-stroke-width': 2,
+              'circle-opacity': 0.82,
+              'circle-stroke-width': 2.2,
               'circle-stroke-color': '#ffffff',
-              'circle-stroke-opacity': 0.9,
+              'circle-stroke-opacity': 0.95,
             },
           },
           beforeId
@@ -289,11 +384,15 @@ export function MapView({
             id: CLUSTER_COUNT_LAYER_ID,
             type: 'symbol',
             source: SOURCE_ID,
-            filter: ['has', 'point_count'],
+            filter: [
+              'all',
+              ['has', 'point_count'],
+              ['!=', ['get', 'clusterKind'], 'approx'],
+            ],
             layout: {
               'text-field': ['get', 'point_count_abbreviated'],
               'text-font': ['Noto Sans Bold'],
-              'text-size': 11,
+              'text-size': 12,
               'text-allow-overlap': true,
             },
             paint: {
@@ -314,10 +413,48 @@ export function MapView({
             source: SOURCE_ID,
             filter: buildSelectedFilter(selectedOrgnrRef.current),
             paint: {
-              'circle-radius': 17,
-              'circle-color': 'rgba(37, 99, 235, 0.16)',
+              'circle-radius': [
+                'case',
+                ['boolean', ['get', 'isApproxCoords'], false],
+                22,
+                11,
+              ],
+              'circle-color': 'rgba(37, 99, 235, 0.22)',
               'circle-stroke-width': 2.5,
               'circle-stroke-color': '#0f172a',
+            },
+          },
+          beforeId
+        );
+      }
+
+      if (!map.getLayer(UNCLUSTERED_APPROX_LAYER_ID)) {
+        map.addLayer(
+          {
+            id: UNCLUSTERED_APPROX_LAYER_ID,
+            type: 'symbol',
+            source: SOURCE_ID,
+            filter: [
+              'all',
+              ['!', ['has', 'point_count']],
+              ['boolean', ['get', 'isApproxCoords'], false],
+            ],
+            layout: {
+              'icon-image': [
+                'concat',
+                [
+                  'case',
+                  ['boolean', ['get', 'isApproved'], false],
+                  'pin-approx-sg-',
+                  'pin-approx-',
+                ],
+                ['to-string', ['get', 'cat']],
+              ],
+              'icon-anchor': 'center',
+              'icon-size': buildSelectedIconSize(selectedOrgnrRef.current),
+              'icon-allow-overlap': true,
+              'icon-ignore-placement': true,
+              'symbol-sort-key': ['get', 'labelPriority'],
             },
           },
           beforeId
@@ -330,13 +467,18 @@ export function MapView({
             id: UNCLUSTERED_LAYER_ID,
             type: 'symbol',
             source: SOURCE_ID,
-            filter: ['!', ['has', 'point_count']],
+            filter: [
+              'all',
+              ['!', ['has', 'point_count']],
+              ['!', ['boolean', ['get', 'isApproxCoords'], false]],
+            ],
             layout: {
               'icon-image': [
                 'concat',
                 ['case', ['boolean', ['get', 'isApproved'], false], 'pin-sg-', 'pin-'],
                 ['to-string', ['get', 'cat']],
               ],
+              'icon-anchor': 'bottom',
               'icon-size': buildSelectedIconSize(selectedOrgnrRef.current),
               'icon-allow-overlap': true,
               'icon-ignore-placement': true,
@@ -353,14 +495,14 @@ export function MapView({
             id: UNCLUSTERED_LABEL_LAYER_ID,
             type: 'symbol',
             source: SOURCE_ID,
-            minzoom: 13,
+            minzoom: 12,
             filter: ['!', ['has', 'point_count']],
             layout: {
               'text-field': ['get', 'name'],
               'text-font': ['Noto Sans Regular'],
-              'text-size': ['interpolate', ['linear'], ['zoom'], 13, 10.5, 16, 12],
+              'text-size': ['interpolate', ['linear'], ['zoom'], 12, 10.5, 16, 12],
               'text-variable-anchor': ['top', 'bottom', 'left', 'right'],
-              'text-radial-offset': 1.25,
+              'text-radial-offset': 1.45,
               'text-max-width': 11,
               'text-allow-overlap': false,
               'text-ignore-placement': false,
@@ -432,25 +574,38 @@ export function MapView({
       const cat = (rawCat in CATEGORY_BY_ID ? rawCat : 0) as CategoryId;
       const emp = Math.max(0, Number(props.emp ?? 0) || 0);
       const isApproved = props.isApproved === true || props.isApproved === 'true';
+      const isApproxCoords = props.isApproxCoords === true || props.isApproxCoords === 'true';
+      const isEnk = props.isEnk === true || props.isEnk === 'true';
+      const poststed = String(props.poststed ?? '');
       const rawSg = Number(props.sgMaxClass ?? 0);
       const sgMaxClass = (
         rawSg === 1 || rawSg === 2 || rawSg === 3 ? rawSg : 0
       ) as 0 | 1 | 2 | 3;
 
-      const nearbyPoints = map.getLayer(UNCLUSTERED_LAYER_ID)
-        ? map.queryRenderedFeatures(
-            [
-              [event.point.x - 10, event.point.y - 10],
-              [event.point.x + 10, event.point.y + 10],
-            ],
-            { layers: [UNCLUSTERED_LAYER_ID] }
-          )
-        : [];
-      const distinctOrgnrs = new Set<string>([orgnr]);
-      for (const hit of nearbyPoints) {
-        const hitOrgnr = String(hit.properties?.orgnr ?? '');
-        if (hitOrgnr) distinctOrgnrs.add(hitOrgnr);
-      }
+      const pointLayers = [UNCLUSTERED_LAYER_ID, UNCLUSTERED_APPROX_LAYER_ID].filter((id) =>
+        Boolean(map.getLayer(id))
+      );
+      const nearbyPoints =
+        pointLayers.length > 0
+          ? map.queryRenderedFeatures(
+              [
+                [event.point.x - 10, event.point.y - 10],
+                [event.point.x + 10, event.point.y + 10],
+              ],
+              { layers: pointLayers }
+            )
+          : [];
+      const extraCount =
+        feature?.geometry?.type === 'Point' &&
+        Array.isArray(feature.geometry.coordinates) &&
+        feature.geometry.coordinates.length >= 2
+          ? countStackedNeighbors(
+              extractPointCandidates(nearbyPoints),
+              orgnr,
+              [feature.geometry.coordinates[0], feature.geometry.coordinates[1]],
+              (coords) => map.project(coords)
+            )
+          : 0;
 
       setHoverState({
         orgnr,
@@ -459,7 +614,10 @@ export function MapView({
         emp,
         isApproved,
         sgMaxClass,
-        extraCount: Math.max(0, distinctOrgnrs.size - 1),
+        isApproxCoords,
+        isEnk,
+        poststed,
+        extraCount,
         x: event.point.x,
         y: event.point.y,
       });
@@ -475,9 +633,13 @@ export function MapView({
       if (!currentWorker) return;
       setHoverState(null);
 
-      const clusterHits = map.getLayer(CLUSTERS_LAYER_ID)
-        ? map.queryRenderedFeatures(event.point, { layers: [CLUSTERS_LAYER_ID] })
-        : [];
+      const clusterLayers = [CLUSTERS_LAYER_ID, APPROX_CLUSTERS_LAYER_ID].filter((id) =>
+        Boolean(map.getLayer(id))
+      );
+      const clusterHits =
+        clusterLayers.length > 0
+          ? map.queryRenderedFeatures(event.point, { layers: clusterLayers })
+          : [];
 
       if (clusterHits.length > 0) {
         setOverlapState(null);
@@ -485,36 +647,71 @@ export function MapView({
         const clusterId = Number(feature.properties?.cluster_id);
         if (!Number.isFinite(clusterId)) return;
 
+        const clusterSource = parseClusterSource(feature.properties?.clusterSource);
+        const isSameSpot =
+          feature.properties?.isSameSpot === true ||
+          feature.properties?.isSameSpot === 'true';
+        const rawPointCount = Number(feature.properties?.point_count);
+        const totalCount = Number.isFinite(rawPointCount) ? rawPointCount : undefined;
+
+        const requestId = nextRequestId();
+        if (isSameSpot) {
+          pendingLeavesRef.current.set(requestId, {
+            point: { x: event.point.x, y: event.point.y },
+            totalCount,
+          });
+          currentWorker.postMessage({
+            type: 'GET_LEAVES',
+            requestId,
+            clusterId,
+            clusterSource,
+            limit: 100,
+          });
+          return;
+        }
+
         const geom = feature.geometry as GeoJSON.Point;
         const coords: [number, number] = [
           geom.coordinates[0],
           geom.coordinates[1],
         ];
-        const requestId = nextRequestId();
         pendingExpansionRef.current.set(requestId, {
           coords,
           point: { x: event.point.x, y: event.point.y },
           currentZoom: map.getZoom(),
+          clusterSource,
+          totalCount,
         });
         currentWorker.postMessage({
           type: 'GET_EXPANSION_ZOOM',
           requestId,
           clusterId,
+          clusterSource,
         });
         return;
       }
 
-      const hitPad =
-        typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches ? 18 : 10;
-      let pointHits = map.getLayer(UNCLUSTERED_LAYER_ID)
-        ? map.queryRenderedFeatures(
-            [
-              [event.point.x - hitPad, event.point.y - hitPad],
-              [event.point.x + hitPad, event.point.y + hitPad],
-            ],
-            { layers: [UNCLUSTERED_LAYER_ID] }
-          )
-        : [];
+      const pointLayers = [UNCLUSTERED_LAYER_ID, UNCLUSTERED_APPROX_LAYER_ID].filter((id) =>
+        Boolean(map.getLayer(id))
+      );
+      let pointHits =
+        pointLayers.length > 0
+          ? map.queryRenderedFeatures(event.point, { layers: pointLayers })
+          : [];
+
+      if (pointHits.length === 0 && pointLayers.length > 0) {
+        const hitPad =
+          typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches
+            ? 14
+            : 6;
+        pointHits = map.queryRenderedFeatures(
+          [
+            [event.point.x - hitPad, event.point.y - hitPad],
+            [event.point.x + hitPad, event.point.y + hitPad],
+          ],
+          { layers: pointLayers }
+        );
+      }
 
       if (pointHits.length === 0 && map.getLayer(UNCLUSTERED_LABEL_LAYER_ID)) {
         pointHits = map.queryRenderedFeatures(event.point, {
@@ -523,18 +720,11 @@ export function MapView({
       }
 
       if (pointHits.length > 0) {
-        const seenOrgnr = new Set<string>();
-        const indices: number[] = [];
-
-        for (const hit of pointHits) {
-          const orgnr = String(hit.properties?.orgnr ?? '');
-          const idx = Number(hit.properties?.index);
-          if (!orgnr || !Number.isInteger(idx) || seenOrgnr.has(orgnr)) {
-            continue;
-          }
-          seenOrgnr.add(orgnr);
-          indices.push(idx);
-        }
+        const indices = pickPointHits(
+          extractPointCandidates(pointHits),
+          event.point,
+          (coords) => map.project(coords)
+        );
 
         if (indices.length > 0) {
           const requestId = nextRequestId();
@@ -559,8 +749,12 @@ export function MapView({
     map.on('click', handleClick);
     map.on('mouseenter', CLUSTERS_LAYER_ID, setPointer);
     map.on('mouseleave', CLUSTERS_LAYER_ID, clearPointer);
+    map.on('mouseenter', APPROX_CLUSTERS_LAYER_ID, setPointer);
+    map.on('mouseleave', APPROX_CLUSTERS_LAYER_ID, clearPointer);
     map.on('mousemove', UNCLUSTERED_LAYER_ID, handlePointHover);
     map.on('mouseleave', UNCLUSTERED_LAYER_ID, handlePointLeave);
+    map.on('mousemove', UNCLUSTERED_APPROX_LAYER_ID, handlePointHover);
+    map.on('mouseleave', UNCLUSTERED_APPROX_LAYER_ID, handlePointLeave);
     map.on('mousemove', UNCLUSTERED_LABEL_LAYER_ID, handlePointHover);
     map.on('mouseleave', UNCLUSTERED_LABEL_LAYER_ID, handlePointLeave);
 
@@ -572,8 +766,12 @@ export function MapView({
       map.off('click', handleClick);
       map.off('mouseenter', CLUSTERS_LAYER_ID, setPointer);
       map.off('mouseleave', CLUSTERS_LAYER_ID, clearPointer);
+      map.off('mouseenter', APPROX_CLUSTERS_LAYER_ID, setPointer);
+      map.off('mouseleave', APPROX_CLUSTERS_LAYER_ID, clearPointer);
       map.off('mousemove', UNCLUSTERED_LAYER_ID, handlePointHover);
       map.off('mouseleave', UNCLUSTERED_LAYER_ID, handlePointLeave);
+      map.off('mousemove', UNCLUSTERED_APPROX_LAYER_ID, handlePointHover);
+      map.off('mouseleave', UNCLUSTERED_APPROX_LAYER_ID, handlePointLeave);
       map.off('mousemove', UNCLUSTERED_LABEL_LAYER_ID, handlePointHover);
       map.off('mouseleave', UNCLUSTERED_LABEL_LAYER_ID, handlePointLeave);
       mapLoadedRef.current = false;
@@ -629,19 +827,28 @@ export function MapView({
           const map = mapRef.current;
           if (!map) return;
 
-          if (pending.currentZoom >= 17 || msg.zoom >= 18) {
+          const decision = resolveClusterExpansion(
+            pending.clusterSource,
+            pending.currentZoom,
+            msg.zoom
+          );
+          if (decision.action === 'leaves') {
             const leavesReqId = nextRequestId();
-            pendingLeavesRef.current.set(leavesReqId, { point: pending.point });
+            pendingLeavesRef.current.set(leavesReqId, {
+              point: pending.point,
+              totalCount: pending.totalCount,
+            });
             worker.postMessage({
               type: 'GET_LEAVES',
               requestId: leavesReqId,
               clusterId: msg.clusterId,
-              limit: 50,
+              clusterSource: pending.clusterSource,
+              limit: 100,
             });
           } else {
             map.easeTo({
               center: pending.coords,
-              zoom: Math.min(msg.zoom, 18),
+              zoom: decision.targetZoom,
               duration: 400,
             });
           }
@@ -660,6 +867,7 @@ export function MapView({
             setOverlapState({
               contractors: msg.leaves,
               position: pending.point,
+              totalCount: pending.totalCount,
             });
           }
           break;
@@ -703,12 +911,12 @@ export function MapView({
     if (map.getLayer(SELECTED_RING_LAYER_ID)) {
       map.setFilter(SELECTED_RING_LAYER_ID, buildSelectedFilter(selectedOrgnr));
     }
+    const nextIconSize = buildSelectedIconSize(selectedOrgnr);
     if (map.getLayer(UNCLUSTERED_LAYER_ID)) {
-      map.setLayoutProperty(
-        UNCLUSTERED_LAYER_ID,
-        'icon-size',
-        buildSelectedIconSize(selectedOrgnr)
-      );
+      map.setLayoutProperty(UNCLUSTERED_LAYER_ID, 'icon-size', nextIconSize);
+    }
+    if (map.getLayer(UNCLUSTERED_APPROX_LAYER_ID)) {
+      map.setLayoutProperty(UNCLUSTERED_APPROX_LAYER_ID, 'icon-size', nextIconSize);
     }
   }, [selectedOrgnr]);
 
@@ -786,12 +994,19 @@ export function MapView({
               </span>
             )}
           </div>
-          {(hoverState.isApproved || hoverState.extraCount > 0) && (
+          {(hoverState.isApproved || hoverState.isApproxCoords || hoverState.extraCount > 0) && (
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
               {hoverState.isApproved && (
                 <span className="inline-flex items-center rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 ring-1 ring-amber-300/70">
                   Sentral godkjenning
                   {hoverState.sgMaxClass > 0 ? ` · tk ${hoverState.sgMaxClass}` : ''}
+                </span>
+              )}
+              {hoverState.isApproxCoords && (
+                <span className="inline-flex items-center rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 ring-1 ring-slate-300/70">
+                  {lang === 'en' ? 'Approximate area' : 'Omtrentlig område'}
+                  {hoverState.poststed ? ` · ${hoverState.poststed}` : ''}
+                  {hoverState.isEnk ? ' · ENK' : ''}
                 </span>
               )}
               {hoverState.extraCount > 0 && (
@@ -810,6 +1025,7 @@ export function MapView({
           contractors={overlapState.contractors}
           position={overlapState.position}
           lang={lang}
+          totalCount={overlapState.totalCount}
           onSelect={(contractor) => {
             setOverlapState(null);
             onSelectContractor(contractor);
