@@ -418,7 +418,7 @@ export function CompanyDrawer({
     <>
       {/* Mobile-only subtle scrim so tapping outside bottom sheet closes it */}
       <div
-        className="fixed inset-0 z-30 bg-slate-900/25 sm:hidden"
+        className="fixed inset-0 z-40 bg-slate-900/25 sm:hidden"
         style={scrimStyle}
         onClick={onClose}
         aria-hidden="true"
@@ -429,7 +429,7 @@ export function CompanyDrawer({
         role="dialog"
         aria-labelledby={headingId}
         style={sheetStyle}
-        className="fixed inset-x-0 bottom-0 z-40 flex max-h-[82svh] flex-col overflow-hidden rounded-t-2xl border-t border-slate-200 bg-white shadow-2xl shadow-slate-900/20 overscroll-contain sm:inset-x-auto sm:top-0 sm:right-0 sm:bottom-0 sm:max-h-none sm:w-[410px] sm:rounded-t-none sm:rounded-l-2xl sm:border-t-0 sm:border-l"
+        className="fixed inset-x-0 bottom-0 z-50 flex max-h-[82svh] flex-col overflow-hidden rounded-t-2xl border-t border-slate-200 bg-white shadow-2xl shadow-slate-900/20 overscroll-contain sm:inset-x-auto sm:top-0 sm:right-0 sm:bottom-0 sm:z-40 sm:max-h-none sm:w-[410px] sm:rounded-t-none sm:rounded-l-2xl sm:border-t-0 sm:border-l"
       >
         {/* Mobile bottom-sheet drag handle indicator */}
         <div

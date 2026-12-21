@@ -106,7 +106,7 @@ export function FilterDrawer({
         aria-labelledby={titleId}
         style={panelStyle}
         {...swipeHandlers}
-        className="pointer-events-auto relative z-10 flex h-[100svh] w-full max-w-[320px] touch-pan-y flex-col border-r border-slate-200 bg-white/95 shadow-2xl shadow-slate-900/20 backdrop-blur-md overscroll-contain sm:fixed sm:top-[68px] sm:bottom-14 sm:left-4 sm:h-auto sm:w-[328px] sm:max-w-[328px] sm:touch-auto sm:rounded-2xl sm:border"
+        className="pointer-events-auto relative z-10 flex h-[100svh] w-full max-w-[320px] touch-pan-y flex-col border-r border-slate-200 bg-white/95 shadow-2xl shadow-slate-900/20 backdrop-blur-md overscroll-contain sm:fixed sm:top-[76px] sm:bottom-14 sm:left-4 sm:h-auto sm:w-[328px] sm:max-w-[328px] sm:touch-auto sm:rounded-2xl sm:border"
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3.5">
