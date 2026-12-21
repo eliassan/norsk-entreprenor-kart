@@ -1,5 +1,7 @@
 import Supercluster from 'supercluster';
 import {
+  FLAG_APPROX_COORDS,
+  FLAG_IS_ENK,
   FLAG_MVA,
   FLAG_SENTRAL_GODKJENNING,
   getSgSummary,
@@ -11,6 +13,8 @@ import {
 } from '@norsk-entreprenor-kart/shared';
 import type {
   CategoryCounts,
+  ClusterKind,
+  ClusterSource,
   CompanySizeFilter,
   LocalSearchHit,
   MapClusterFeature,
@@ -28,10 +32,38 @@ type InternalWorkerResponse =
   | WorkerResponse
   | { type: 'CONTRACTORS'; requestId: number; contractors: ContractorRecord[] };
 
-const CLUSTER_RADIUS = 50;
-const CLUSTER_MAX_ZOOM = 17;
-const DEFAULT_LEAVES_LIMIT = 50;
+const SPLIT_ZOOM = 11;
+const OVERVIEW_CLUSTER_RADIUS = 42;
+const OVERVIEW_MAX_ZOOM = 10;
+const EXACT_CLUSTER_RADIUS = 36;
+const EXACT_MAX_ZOOM = 14;
+const APPROX_CLUSTER_RADIUS = 36;
+const APPROX_MAX_ZOOM = 20;
+const DEFAULT_LEAVES_LIMIT = 100;
 const DEFAULT_SEARCH_LIMIT = 8;
+const SAME_SPOT_EPSILON = 5e-5;
+
+const SOURCE_ID_OFFSETS: Record<ClusterSource, number> = {
+  exact: 100_000_000,
+  approx: 200_000_000,
+  overview: 300_000_000,
+};
+
+interface WorkerPointProps extends PointFeatureProperties {
+  lat: number;
+  lon: number;
+}
+
+interface ClusterAccumProps {
+  approxCount: number;
+  enkCount: number;
+  minLat: number;
+  maxLat: number;
+  minLon: number;
+  maxLon: number;
+  poststed: string;
+  mixedPoststed: boolean;
+}
 
 let dataset: ContractorsDataset | null = null;
 let nameLower: string[] = [];
@@ -40,7 +72,150 @@ let activeSgOnly = false;
 let activeMinTk: MinTiltaksklasse = null;
 let activeSize: CompanySizeFilter = 'all';
 let activeMvaOnly = false;
-let clusterIndex: Supercluster<PointFeatureProperties, Record<string, never>> | null = null;
+let overviewIndex: Supercluster<WorkerPointProps, ClusterAccumProps> | null = null;
+let exactIndex: Supercluster<WorkerPointProps, ClusterAccumProps> | null = null;
+let approxIndex: Supercluster<WorkerPointProps, ClusterAccumProps> | null = null;
+
+function mapPointToCluster(props: WorkerPointProps): ClusterAccumProps {
+  return {
+    approxCount: props.isApproxCoords ? 1 : 0,
+    enkCount: props.isEnk ? 1 : 0,
+    minLat: props.lat,
+    maxLat: props.lat,
+    minLon: props.lon,
+    maxLon: props.lon,
+    poststed: props.poststed,
+    mixedPoststed: false,
+  };
+}
+
+function reduceClusterProps(acc: ClusterAccumProps, props: ClusterAccumProps): void {
+  acc.approxCount += props.approxCount;
+  acc.enkCount += props.enkCount;
+  if (props.minLat < acc.minLat) acc.minLat = props.minLat;
+  if (props.maxLat > acc.maxLat) acc.maxLat = props.maxLat;
+  if (props.minLon < acc.minLon) acc.minLon = props.minLon;
+  if (props.maxLon > acc.maxLon) acc.maxLon = props.maxLon;
+
+  if (acc.mixedPoststed || props.mixedPoststed) {
+    acc.mixedPoststed = true;
+    acc.poststed = '';
+  } else if (acc.poststed && props.poststed && acc.poststed !== props.poststed) {
+    acc.mixedPoststed = true;
+    acc.poststed = '';
+  } else if (!acc.poststed && props.poststed) {
+    acc.poststed = props.poststed;
+  }
+}
+
+function createClusterIndex(
+  radius: number,
+  maxZoom: number,
+  features: Array<Supercluster.PointFeature<WorkerPointProps>>
+): Supercluster<WorkerPointProps, ClusterAccumProps> {
+  const index = new Supercluster<WorkerPointProps, ClusterAccumProps>({
+    radius,
+    maxZoom,
+    map: mapPointToCluster,
+    reduce: reduceClusterProps,
+  });
+  index.load(features);
+  return index;
+}
+
+function getIndexForSource(
+  source: ClusterSource = 'overview'
+): Supercluster<WorkerPointProps, ClusterAccumProps> | null {
+  if (source === 'exact') return exactIndex;
+  if (source === 'approx') return approxIndex;
+  return overviewIndex;
+}
+
+function getFallbackExpansionZoom(source: ClusterSource = 'overview'): number {
+  if (source === 'exact') return EXACT_MAX_ZOOM + 1;
+  if (source === 'approx') return APPROX_MAX_ZOOM + 1;
+  return OVERVIEW_MAX_ZOOM + 1;
+}
+
+function formatClusterResults(
+  raw: Array<
+    | Supercluster.ClusterFeature<ClusterAccumProps>
+    | Supercluster.PointFeature<WorkerPointProps>
+  >,
+  source: ClusterSource
+): MapClusterFeature[] {
+  const idOffset = SOURCE_ID_OFFSETS[source];
+  const out: MapClusterFeature[] = [];
+
+  for (const feature of raw) {
+    const props = feature.properties;
+    if ('cluster' in props && props.cluster) {
+      const p = props as Supercluster.ClusterProperties & ClusterAccumProps;
+      const isSameSpot =
+        Math.abs(p.maxLat - p.minLat) < SAME_SPOT_EPSILON &&
+        Math.abs(p.maxLon - p.minLon) < SAME_SPOT_EPSILON;
+      const clusterKind: ClusterKind =
+        source === 'approx' || p.approxCount === p.point_count
+          ? 'approx'
+          : source === 'exact' || p.approxCount === 0
+            ? 'exact'
+            : 'mixed';
+
+      out.push({
+        type: 'Feature',
+        id: Number(feature.id ?? p.cluster_id) + idOffset,
+        geometry: {
+          type: 'Point',
+          coordinates: [
+            feature.geometry.coordinates[0],
+            feature.geometry.coordinates[1],
+          ],
+        },
+        properties: {
+          cluster: true,
+          cluster_id: p.cluster_id,
+          point_count: p.point_count,
+          point_count_abbreviated: p.point_count_abbreviated,
+          clusterSource: source,
+          clusterKind,
+          isSameSpot,
+          approxCount: p.approxCount,
+          enkCount: p.enkCount,
+          poststed: p.mixedPoststed ? '' : p.poststed,
+        },
+      });
+    } else {
+      const p = props as WorkerPointProps;
+      out.push({
+        type: 'Feature',
+        id: feature.id,
+        geometry: {
+          type: 'Point',
+          coordinates: [
+            feature.geometry.coordinates[0],
+            feature.geometry.coordinates[1],
+          ],
+        },
+        properties: {
+          cluster: false,
+          index: p.index,
+          orgnr: p.orgnr,
+          name: p.name,
+          cat: p.cat,
+          emp: p.emp,
+          isApproved: p.isApproved,
+          sgMaxClass: p.sgMaxClass,
+          labelPriority: p.labelPriority,
+          isApproxCoords: p.isApproxCoords,
+          isEnk: p.isEnk,
+          poststed: p.poststed,
+        },
+      });
+    }
+  }
+
+  return out;
+}
 
 function createEmptyCategoryCounts(): CategoryCounts {
   return {
@@ -74,12 +249,16 @@ function matchesSize(emp: number, size: CompanySizeFilter): boolean {
 function buildClusterIndex(): { filteredCount: number; categoryCounts: CategoryCounts } {
   const categoryCounts = createEmptyCategoryCounts();
   if (!dataset) {
-    clusterIndex = null;
+    overviewIndex = null;
+    exactIndex = null;
+    approxIndex = null;
     return { filteredCount: 0, categoryCounts };
   }
 
-  const features: Array<Supercluster.PointFeature<PointFeatureProperties>> = [];
-  const { count, latE5, lonE5, orgnr, name, cat, flags, emp } = dataset;
+  const allFeatures: Array<Supercluster.PointFeature<WorkerPointProps>> = [];
+  const exactFeatures: Array<Supercluster.PointFeature<WorkerPointProps>> = [];
+  const approxFeatures: Array<Supercluster.PointFeature<WorkerPointProps>> = [];
+  const { count, latE5, lonE5, orgnr, name, cat, flags, emp, poststeder, poststedIdx } = dataset;
   const requireSg = activeSgOnly || activeMinTk !== null;
 
   for (let i = 0; i < count; i++) {
@@ -112,16 +291,22 @@ function buildClusterIndex(): { filteredCount: number; categoryCounts: CategoryC
       continue;
     }
 
+    const isApproxCoords = hasFlag(rowFlags, FLAG_APPROX_COORDS);
+    const isEnk = hasFlag(rowFlags, FLAG_IS_ENK);
+    const poststed = poststeder[poststedIdx[i] ?? 0] ?? '';
+    const lat = latE5[i] / 1e5;
+    const lon = lonE5[i] / 1e5;
+
     const labelPriority = -(
       (isApproved ? 100_000 : 0) + Math.min(rowEmp, 99_999)
     );
 
-    features.push({
+    const feature: Supercluster.PointFeature<WorkerPointProps> = {
       type: 'Feature',
       id: i,
       geometry: {
         type: 'Point',
-        coordinates: [lonE5[i] / 1e5, latE5[i] / 1e5],
+        coordinates: [lon, lat],
       },
       properties: {
         cluster: false,
@@ -133,17 +318,26 @@ function buildClusterIndex(): { filteredCount: number; categoryCounts: CategoryC
         isApproved,
         sgMaxClass,
         labelPriority,
+        isApproxCoords,
+        isEnk,
+        poststed,
+        lat,
+        lon,
       },
-    });
+    };
+
+    allFeatures.push(feature);
+    if (isApproxCoords) {
+      approxFeatures.push(feature);
+    } else {
+      exactFeatures.push(feature);
+    }
   }
 
-  const nextIndex = new Supercluster<PointFeatureProperties, Record<string, never>>({
-    radius: CLUSTER_RADIUS,
-    maxZoom: CLUSTER_MAX_ZOOM,
-  });
-  nextIndex.load(features);
-  clusterIndex = nextIndex;
-  return { filteredCount: features.length, categoryCounts };
+  overviewIndex = createClusterIndex(OVERVIEW_CLUSTER_RADIUS, OVERVIEW_MAX_ZOOM, allFeatures);
+  exactIndex = createClusterIndex(EXACT_CLUSTER_RADIUS, EXACT_MAX_ZOOM, exactFeatures);
+  approxIndex = createClusterIndex(APPROX_CLUSTER_RADIUS, APPROX_MAX_ZOOM, approxFeatures);
+  return { filteredCount: allFeatures.length, categoryCounts };
 }
 
 function searchDataset(rawQuery: string, limit: number): LocalSearchHit[] {
@@ -264,26 +458,43 @@ self.onmessage = (event: MessageEvent<InternalWorkerRequest>) => {
     }
 
     case 'GET_CLUSTERS': {
-      if (!clusterIndex) {
-        post({ type: 'CLUSTERS', requestId: msg.requestId, features: [] });
+      const z = Math.floor(msg.zoom);
+      if (z < SPLIT_ZOOM) {
+        if (!overviewIndex) {
+          post({ type: 'CLUSTERS', requestId: msg.requestId, features: [] });
+          break;
+        }
+        const raw = overviewIndex.getClusters(msg.bbox, z);
+        post({
+          type: 'CLUSTERS',
+          requestId: msg.requestId,
+          features: formatClusterResults(raw, 'overview'),
+        });
         break;
       }
-      const raw = clusterIndex.getClusters(msg.bbox, Math.floor(msg.zoom));
+
+      const approxRaw = approxIndex ? approxIndex.getClusters(msg.bbox, z) : [];
+      const exactRaw = exactIndex ? exactIndex.getClusters(msg.bbox, z) : [];
       post({
         type: 'CLUSTERS',
         requestId: msg.requestId,
-        features: raw as MapClusterFeature[],
+        features: [
+          ...formatClusterResults(approxRaw, 'approx'),
+          ...formatClusterResults(exactRaw, 'exact'),
+        ],
       });
       break;
     }
 
     case 'GET_EXPANSION_ZOOM': {
-      let zoom = CLUSTER_MAX_ZOOM + 1;
-      if (clusterIndex) {
+      const source: ClusterSource = msg.clusterSource ?? 'overview';
+      const targetIndex = getIndexForSource(source);
+      let zoom = getFallbackExpansionZoom(source);
+      if (targetIndex) {
         try {
-          zoom = clusterIndex.getClusterExpansionZoom(msg.clusterId);
+          zoom = targetIndex.getClusterExpansionZoom(msg.clusterId);
         } catch {
-          zoom = CLUSTER_MAX_ZOOM + 1;
+          zoom = getFallbackExpansionZoom(source);
         }
       }
       post({
@@ -296,18 +507,26 @@ self.onmessage = (event: MessageEvent<InternalWorkerRequest>) => {
     }
 
     case 'GET_LEAVES': {
-      if (!clusterIndex || !dataset) {
+      const source: ClusterSource = msg.clusterSource ?? 'overview';
+      const targetIndex = getIndexForSource(source);
+      if (!targetIndex || !dataset) {
         post({ type: 'LEAVES', requestId: msg.requestId, clusterId: msg.clusterId, leaves: [] });
         break;
       }
       let leaves: ContractorRecord[] = [];
       try {
-        const rawLeaves = clusterIndex.getLeaves(
+        const rawLeaves = targetIndex.getLeaves(
           msg.clusterId,
           msg.limit ?? DEFAULT_LEAVES_LIMIT,
           0
         );
-        leaves = rawLeaves.map((leaf) => unpackContractor(dataset!, leaf.properties.index));
+        leaves = rawLeaves
+          .map((leaf) => unpackContractor(dataset!, leaf.properties.index))
+          .sort((a, b) => {
+            if (a.isApproved !== b.isApproved) return a.isApproved ? -1 : 1;
+            if (b.emp !== a.emp) return b.emp - a.emp;
+            return a.name.localeCompare(b.name, 'nb');
+          });
       } catch {
         leaves = [];
       }

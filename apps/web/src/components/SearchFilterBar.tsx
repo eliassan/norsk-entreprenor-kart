@@ -136,6 +136,13 @@ export function SearchFilterBar({
   }, []);
 
   const selectDropdownItem = (item: DropdownItem) => {
+    inputRef.current?.blur();
+    if (
+      document.activeElement instanceof HTMLElement &&
+      rootRef.current?.contains(document.activeElement)
+    ) {
+      document.activeElement.blur();
+    }
     if (item.type === 'contractor') {
       setQuery(item.hit.name);
       setIsOpen(false);

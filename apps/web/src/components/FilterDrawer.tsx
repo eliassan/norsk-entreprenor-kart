@@ -358,6 +358,106 @@ export function FilterDrawer({
               </span>
             </button>
           </section>
+
+          {/* 5. Map symbols legend */}
+          <section
+            aria-labelledby={`${titleId}-legend`}
+            className="border-t border-slate-100 pt-4"
+          >
+            <h3
+              id={`${titleId}-legend`}
+              className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase"
+            >
+              {t.filters.legendHeading}
+            </h3>
+            <ul className="space-y-2 text-[11px] text-slate-600">
+              <li className="flex items-center gap-2.5">
+                <svg
+                  width="20"
+                  height="24"
+                  viewBox="0 0 64 76"
+                  className="shrink-0"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M32 70 C32 70 8 46.5 8 28 A24 24 0 1 1 56 28 C56 46.5 32 70 32 70 Z"
+                    fill="#ffffff"
+                    stroke="#cbd5e1"
+                    strokeWidth="3"
+                  />
+                  <circle cx="32" cy="28" r="19" fill="#2563eb" />
+                </svg>
+                <span>{t.filters.legendExact}</span>
+              </li>
+              <li className="flex items-center gap-2.5">
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 64 64"
+                  className="shrink-0"
+                  aria-hidden="true"
+                >
+                  <circle cx="32" cy="32" r="28" fill="#2563eb" fillOpacity="0.16" />
+                  <circle
+                    cx="32"
+                    cy="32"
+                    r="25"
+                    fill="none"
+                    stroke="#334155"
+                    strokeOpacity="0.78"
+                    strokeWidth="4"
+                    strokeDasharray="8 5"
+                    strokeLinecap="round"
+                  />
+                  <circle cx="32" cy="32" r="18" fill="#ffffff" />
+                  <circle cx="32" cy="32" r="15" fill="#2563eb" />
+                </svg>
+                <span>{t.filters.legendApprox}</span>
+              </li>
+              <li className="flex items-center gap-2.5">
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 64 64"
+                  className="shrink-0"
+                  aria-hidden="true"
+                >
+                  <circle
+                    cx="32"
+                    cy="32"
+                    r="27"
+                    fill="#475569"
+                    fillOpacity="0.14"
+                    stroke="#475569"
+                    strokeOpacity="0.82"
+                    strokeWidth="4"
+                    strokeDasharray="8 5"
+                    strokeLinecap="round"
+                  />
+                  <circle
+                    cx="32"
+                    cy="32"
+                    r="19"
+                    fill="#475569"
+                    stroke="#ffffff"
+                    strokeWidth="3"
+                  />
+                  <text
+                    x="32"
+                    y="39"
+                    textAnchor="middle"
+                    fill="#ffffff"
+                    fontSize="24"
+                    fontWeight="700"
+                    fontFamily="sans-serif"
+                  >
+                    5
+                  </text>
+                </svg>
+                <span>{t.filters.legendPostalHub}</span>
+              </li>
+            </ul>
+          </section>
         </div>
 
         {/* Footer */}

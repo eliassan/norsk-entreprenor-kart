@@ -86,19 +86,38 @@ describe('supercluster.worker', () => {
     });
     expect(clusters.type).toBe('CLUSTERS');
     const features = clusters.features as Array<{
-      properties: { cluster?: boolean; cluster_id?: number };
+      properties: {
+        cluster?: boolean;
+        cluster_id?: number;
+        clusterSource?: string;
+        clusterKind?: string;
+        approxCount?: number;
+      };
     }>;
     expect(features.length).toBeGreaterThan(0);
 
     const firstCluster = features.find((f) => f.properties.cluster);
     expect(firstCluster).toBeDefined();
+    expect(firstCluster!.properties.clusterSource).toBe('overview');
+    expect(typeof firstCluster!.properties.approxCount).toBe('number');
     const clusterId = firstCluster!.properties.cluster_id!;
 
-    const exp = send({ type: 'GET_EXPANSION_ZOOM', requestId: 2, clusterId });
+    const exp = send({
+      type: 'GET_EXPANSION_ZOOM',
+      requestId: 2,
+      clusterId,
+      clusterSource: 'overview',
+    });
     expect(exp.type).toBe('EXPANSION_ZOOM');
     expect(typeof exp.zoom).toBe('number');
 
-    const leaves = send({ type: 'GET_LEAVES', requestId: 3, clusterId, limit: 10 });
+    const leaves = send({
+      type: 'GET_LEAVES',
+      requestId: 3,
+      clusterId,
+      clusterSource: 'overview',
+      limit: 10,
+    });
     expect(leaves.type).toBe('LEAVES');
     expect((leaves.leaves as unknown[]).length).toBeGreaterThan(1);
 
@@ -113,12 +132,58 @@ describe('supercluster.worker', () => {
     expect(hits.length).toBeGreaterThanOrEqual(1);
     expect(hits[0].orgnr).toBe(dataset.orgnr[0]);
 
-    // Verify unclustered point features at high zoom carry enriched label/hover metadata
+    // At zoom >= 11, Oslo's 4 approximate-coord contractors stay grouped as a single same-spot approx hub
+    for (const zoom of [12, 17]) {
+      const osloRes = send({
+        type: 'GET_CLUSTERS',
+        requestId: 10 + zoom,
+        bbox: [10.65, 59.85, 10.85, 59.98],
+        zoom,
+      });
+      const osloFeatures = osloRes.features as Array<{
+        properties: {
+          cluster?: boolean;
+          cluster_id?: number;
+          clusterSource?: string;
+          clusterKind?: string;
+          isSameSpot?: boolean;
+          point_count?: number;
+          poststed?: string;
+        };
+      }>;
+      const approxHub = osloFeatures.find(
+        (f) => f.properties.cluster && f.properties.clusterSource === 'approx'
+      );
+      expect(approxHub).toBeDefined();
+      expect(approxHub!.properties.clusterKind).toBe('approx');
+      expect(approxHub!.properties.isSameSpot).toBe(true);
+      expect(approxHub!.properties.point_count).toBe(4);
+      expect(approxHub!.properties.poststed).toBe('OSLO');
+
+      const approxLeaves = send({
+        type: 'GET_LEAVES',
+        requestId: 30 + zoom,
+        clusterId: approxHub!.properties.cluster_id!,
+        clusterSource: 'approx',
+        limit: 100,
+      });
+      expect(approxLeaves.type).toBe('LEAVES');
+      const returnedLeaves = approxLeaves.leaves as Array<{
+        isApproved: boolean;
+        emp: number;
+        name: string;
+      }>;
+      expect(returnedLeaves).toHaveLength(4);
+      // Sorted by isApproved desc, then emp desc
+      expect(returnedLeaves[0].emp).toBeGreaterThanOrEqual(returnedLeaves[1].emp);
+    }
+
+    // Verify unclustered exact point features at zoom 15 carry enriched label/hover/approx metadata
     const zoomedOut = send({
       type: 'GET_CLUSTERS',
       requestId: 5,
       bbox: [5.2, 60.2, 5.5, 60.5],
-      zoom: 17,
+      zoom: 15,
     });
     const zoomedFeatures = zoomedOut.features as Array<{
       properties: {
@@ -127,6 +192,9 @@ describe('supercluster.worker', () => {
         emp?: number;
         sgMaxClass?: number;
         labelPriority?: number;
+        isApproxCoords?: boolean;
+        isEnk?: boolean;
+        poststed?: string;
       };
     }>;
     const singlePoint = zoomedFeatures.find((f) => !f.properties.cluster);
@@ -136,5 +204,8 @@ describe('supercluster.worker', () => {
     expect(typeof singlePoint!.properties.emp).toBe('number');
     expect([0, 1, 2, 3]).toContain(singlePoint!.properties.sgMaxClass);
     expect(typeof singlePoint!.properties.labelPriority).toBe('number');
+    expect(singlePoint!.properties.isApproxCoords).toBe(false);
+    expect(singlePoint!.properties.isEnk).toBe(false);
+    expect(singlePoint!.properties.poststed).toBe('BERGEN');
   });
 });

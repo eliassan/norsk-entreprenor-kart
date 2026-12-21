@@ -99,26 +99,53 @@ export function CategoryBadge({
   );
 }
 
-function buildPinSvg(cat: CategoryId, isApproved: boolean): string {
+function buildExactPinSvg(cat: CategoryId, isApproved: boolean): string {
   const meta = CATEGORY_BY_ID[cat] ?? CATEGORY_BY_ID[0];
   const body = CATEGORY_SVG_BODIES[cat] ?? CATEGORY_SVG_BODIES[0];
 
-  const rings = isApproved
-    ? `<circle cx="32" cy="31" r="24" fill="#f59e0b"/><circle cx="32" cy="31" r="20.5" fill="#ffffff"/><circle cx="32" cy="31" r="18.5" fill="${meta.color}"/>`
-    : `<circle cx="32" cy="31" r="23" fill="#ffffff"/><circle cx="32" cy="31" r="20" fill="${meta.color}"/>`;
+  const pinShape = isApproved
+    ? `<path d="M32 71 C32 71 7 47 7 28 A25 25 0 1 1 57 28 C57 47 32 71 32 71 Z" fill="#f59e0b"/><circle cx="32" cy="28" r="21" fill="#ffffff"/><circle cx="32" cy="28" r="18.5" fill="${meta.color}"/>`
+    : `<path d="M32 70 C32 70 8 46.5 8 28 A24 24 0 1 1 56 28 C56 46.5 32 70 32 70 Z" fill="#ffffff"/><circle cx="32" cy="28" r="19.5" fill="${meta.color}"/>`;
 
   return [
-    '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">',
-    '<defs><filter id="s" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="1.5" stdDeviation="1.8" flood-color="#0f172a" flood-opacity="0.28"/></filter></defs>',
-    `<g filter="url(#s)">${rings}</g>`,
-    `<g transform="translate(21,20) scale(0.9167)" fill="none" stroke="${meta.iconColor}" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round">${body}</g>`,
+    '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="76" viewBox="0 0 64 76">',
+    '<defs><filter id="s" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="1.8" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.3"/></filter></defs>',
+    `<g filter="url(#s)">${pinShape}</g>`,
+    `<g transform="translate(21,17) scale(0.9167)" fill="none" stroke="${meta.iconColor}" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round">${body}</g>`,
     '</svg>',
   ].join('');
 }
 
-function loadSvgImage(svg: string): Promise<HTMLImageElement> {
+function buildApproxPinSvg(cat: CategoryId, isApproved: boolean): string {
+  const meta = CATEGORY_BY_ID[cat] ?? CATEGORY_BY_ID[0];
+  const body = CATEGORY_SVG_BODIES[cat] ?? CATEGORY_SVG_BODIES[0];
+
+  const dashedRing = isApproved
+    ? '<circle cx="32" cy="32" r="26" fill="none" stroke="#f59e0b" stroke-width="3.2" stroke-dasharray="6 3" stroke-linecap="round"/>'
+    : '<circle cx="32" cy="32" r="25" fill="none" stroke="#334155" stroke-opacity="0.78" stroke-width="2.5" stroke-dasharray="5 3.5" stroke-linecap="round"/>';
+
+  return [
+    '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">',
+    `<circle cx="32" cy="32" r="28" fill="${meta.color}" fill-opacity="0.16"/>`,
+    dashedRing,
+    `<circle cx="32" cy="32" r="19.5" fill="#ffffff"/><circle cx="32" cy="32" r="17" fill="${meta.color}"/>`,
+    `<g transform="translate(22,22) scale(0.8333)" fill="none" stroke="${meta.iconColor}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${body}</g>`,
+    '</svg>',
+  ].join('');
+}
+
+function buildApproxHubSvg(): string {
+  return [
+    '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">',
+    '<circle cx="32" cy="32" r="28" fill="#475569" fill-opacity="0.14" stroke="#475569" stroke-opacity="0.82" stroke-width="2.4" stroke-dasharray="5.5 3.5" stroke-linecap="round"/>',
+    '<circle cx="32" cy="32" r="20.5" fill="#475569" stroke="#ffffff" stroke-width="2.2"/>',
+    '</svg>',
+  ].join('');
+}
+
+function loadSvgImage(svg: string, width = 64, height = 64): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
-    const img = new Image(64, 64);
+    const img = new Image(width, height);
     img.onload = () => resolve(img);
     img.onerror = (err) => reject(err);
     img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
@@ -126,25 +153,49 @@ function loadSvgImage(svg: string): Promise<HTMLImageElement> {
 }
 
 /**
- * Registers 18 crisp 2x pin sprites (`pin-0..8` and `pin-sg-0..8`) with MapLibre.
+ * Registers crisp 2x pin sprites for exact teardrop pins (`pin-0..8`, `pin-sg-0..8`),
+ * approximate dashed-ring markers (`pin-approx-0..8`, `pin-approx-sg-0..8`),
+ * and the dashed postal-area hub sprite (`approx-hub`) with MapLibre.
  */
 export async function registerCategoryPinSprites(map: maplibregl.Map): Promise<void> {
   const tasks: Promise<void>[] = [];
 
   for (const cat of CATEGORIES) {
     for (const isApproved of [false, true]) {
-      const spriteId = isApproved ? `pin-sg-${cat.id}` : `pin-${cat.id}`;
-      if (map.hasImage(spriteId)) continue;
+      const exactId = isApproved ? `pin-sg-${cat.id}` : `pin-${cat.id}`;
+      if (!map.hasImage(exactId)) {
+        const svg = buildExactPinSvg(cat.id, isApproved);
+        tasks.push(
+          loadSvgImage(svg, 64, 76).then((img) => {
+            if (!map.hasImage(exactId)) {
+              map.addImage(exactId, img, { pixelRatio: 2 });
+            }
+          })
+        );
+      }
 
-      const svg = buildPinSvg(cat.id, isApproved);
-      tasks.push(
-        loadSvgImage(svg).then((img) => {
-          if (!map.hasImage(spriteId)) {
-            map.addImage(spriteId, img, { pixelRatio: 2 });
-          }
-        })
-      );
+      const approxId = isApproved ? `pin-approx-sg-${cat.id}` : `pin-approx-${cat.id}`;
+      if (!map.hasImage(approxId)) {
+        const svg = buildApproxPinSvg(cat.id, isApproved);
+        tasks.push(
+          loadSvgImage(svg, 64, 64).then((img) => {
+            if (!map.hasImage(approxId)) {
+              map.addImage(approxId, img, { pixelRatio: 2 });
+            }
+          })
+        );
+      }
     }
+  }
+
+  if (!map.hasImage('approx-hub')) {
+    tasks.push(
+      loadSvgImage(buildApproxHubSvg(), 64, 64).then((img) => {
+        if (!map.hasImage('approx-hub')) {
+          map.addImage('approx-hub', img, { pixelRatio: 2 });
+        }
+      })
+    );
   }
 
   await Promise.all(tasks);
