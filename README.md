@@ -6,7 +6,7 @@ An interactive, open-source map of Norwegian construction and trades contractors
 
 - **Interactive Map**: MapLibre GL JS with **OpenFreeMap (`liberty`)** open-source OSM vector tiles and Web Worker clustering (`supercluster`).
 - **Simple Filtering**: Unified city/address/company search (with "Near me" GPS), 9 trade category chips, and a **Sentral godkjenning** filter toggle.
-- **Instant Company Insights**: Slide-out drawer with live Brønnøysundregistrene details, DiBK *Sentral godkjenning* approvals (`tiltaksklasse` 1–3 & work areas), browser-saved shortlist (`localStorage`), URL state sharing, and one-click links to Proff.no, Google Maps reviews, Brønnøysundregistrene, and DiBK.
+- **Instant Company Insights**: Slide-out drawer with live Brønnøysundregistrene details, DiBK *Sentral godkjenning* approvals (`tiltaksklasse` 1–3 & work areas), browser-saved shortlist (`localStorage`), URL state sharing, and one-click links to Proff.no, Brønnøysundregistrene, and DiBK.
 - **Bilingual UI**: Norwegian (Bokmål) default with an instant **NO / EN** toggle.
 - **Zero-Server Architecture**: 100% TypeScript monorepo (`apps/web`, `packages/etl`, `packages/shared`) built weekly via GitHub Actions and hosted for free on GitHub Pages.
 

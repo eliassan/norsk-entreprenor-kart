@@ -57,7 +57,6 @@ export interface Messages {
     website: string;
     proff: string;
     brreg: string;
-    googleMaps: string;
     dibk: string;
     naceLabel: string;
   };
@@ -158,7 +157,6 @@ export const MESSAGES: Record<Language, Messages> = {
       website: 'Nettside',
       proff: 'Proff.no',
       brreg: 'Brønnøysundregistrene',
-      googleMaps: 'Google Maps',
       dibk: 'DiBK-registeret',
       naceLabel: 'NACE-kode',
     },
@@ -263,7 +261,6 @@ export const MESSAGES: Record<Language, Messages> = {
       website: 'Website',
       proff: 'Proff.no',
       brreg: 'Brønnøysundregistrene',
-      googleMaps: 'Google Maps',
       dibk: 'DiBK Registry',
       naceLabel: 'NACE code',
     },

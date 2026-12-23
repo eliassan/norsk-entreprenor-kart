@@ -340,4 +340,34 @@ describe('CompanyDrawer MVA status', () => {
 
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it('renders registry external links without a Google Maps link', async () => {
+    vi.mocked(fetchBrregDetail).mockResolvedValue({
+      orgnr: baseContractor.orgnr,
+      navn: baseContractor.name,
+      fetchedLive: false,
+    });
+
+    render(
+      <CompanyDrawer
+        contractor={{ ...baseContractor, isApproved: true }}
+        lang="no"
+        isShortlisted={false}
+        onToggleShortlist={() => {}}
+        onClose={() => {}}
+      />
+    );
+
+    await waitFor(() => expect(fetchBrregDetail).toHaveBeenCalledTimes(1));
+
+    expect(screen.getByRole('link', { name: 'Proff.no' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Brønnøysundregistrene' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'DiBK-registeret' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /google maps/i })).not.toBeInTheDocument();
+
+    const hrefs = screen
+      .getAllByRole('link')
+      .map((el) => el.getAttribute('href') ?? '');
+    expect(hrefs.some((href) => href.includes('google.com/maps'))).toBe(false);
+  });
 });

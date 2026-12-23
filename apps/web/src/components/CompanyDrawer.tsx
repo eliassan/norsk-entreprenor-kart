@@ -376,9 +376,6 @@ export function CompanyDrawer({
 
   const proffUrl = `https://www.proff.no/bransjes%C3%B8k?q=${encodeURIComponent(contractor.orgnr)}`;
   const brregUrl = `https://virksomhet.brreg.no/nb/oppslag/enheter/${encodeURIComponent(brregOrgnr)}`;
-  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-    `${displayName} ${contractor.poststed}`.trim()
-  )}`;
   const dibkUrl = `https://sgregister.dibk.no/enterprises/${encodeURIComponent(sgOrgnr)}`;
 
   const handleCopyOrgnr = async () => {
@@ -722,22 +719,12 @@ export function CompanyDrawer({
                 <ExternalLink className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
               </a>
 
-              <a
-                href={mapsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex min-h-9 items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-blue-600"
-              >
-                <span>{t.drawer.googleMaps}</span>
-                <ExternalLink className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
-              </a>
-
               {contractor.isApproved && (
                 <a
                   href={dibkUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex min-h-9 items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs font-medium text-amber-900 transition-colors hover:bg-amber-100/80 focus-visible:outline-2 focus-visible:outline-blue-600"
+                  className="flex min-h-9 items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs font-medium text-amber-900 transition-colors hover:bg-amber-100/80 focus-visible:outline-2 focus-visible:outline-blue-600 sm:col-span-2"
                 >
                   <span>{t.drawer.dibk}</span>
                   <ExternalLink className="h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden="true" />
