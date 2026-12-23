@@ -62,6 +62,7 @@ describe('searchGeonorge', () => {
     expect(results[0]).toMatchObject({
       kind: 'place',
       label: 'Bergen',
+      subtitle: 'By · Vestland',
       lat: 60.3913,
       lon: 5.3221,
       zoom: 11,
@@ -73,6 +74,14 @@ describe('searchGeonorge', () => {
       lat: 60.3971,
       lon: 5.3245,
       zoom: 16,
+    });
+
+    const enResults = await searchGeonorge('Bergen', undefined, 'en');
+    expect(enResults[0]).toMatchObject({
+      kind: 'place',
+      label: 'Bergen',
+      subtitle: 'City · Vestland',
+      zoom: 11,
     });
   });
 

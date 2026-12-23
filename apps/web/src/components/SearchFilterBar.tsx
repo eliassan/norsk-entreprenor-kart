@@ -99,7 +99,7 @@ export function SearchFilterBar({
       try {
         const [localRes, geoRes] = await Promise.allSettled([
           onLocalSearch(trimmed),
-          searchGeonorge(trimmed, controller.signal),
+          searchGeonorge(trimmed, controller.signal, lang),
         ]);
 
         if (seq !== searchSeqRef.current || controller.signal.aborted) {
@@ -123,7 +123,7 @@ export function SearchFilterBar({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, onLocalSearch]);
+  }, [query, onLocalSearch, lang]);
 
   useEffect(() => {
     const handlePointerDown = (event: PointerEvent) => {
@@ -391,7 +391,10 @@ export function SearchFilterBar({
                         </div>
                       </div>
                       {hit.isApproved && (
-                        <span className="shrink-0 rounded-full border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                        <span
+                          title={t.drawer.sentralGodkjenning}
+                          className="shrink-0 rounded-full border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800"
+                        >
                           {t.search.approvedTag}
                         </span>
                       )}

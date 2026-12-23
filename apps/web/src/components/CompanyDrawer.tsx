@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { CATEGORY_BY_ID } from '@norsk-entreprenor-kart/shared';
 import type { BrregAddress, BrregDetail, CompanyDrawerProps } from '../types/contracts.ts';
+import { translateNaceDescription, translateOrgForm } from '../i18n/externalData.ts';
 import { getMessages } from '../i18n/index.ts';
 import { fetchBrregDetail, normalizeWebsiteUrl } from '../services/brreg.ts';
 import { CategoryBadge } from './CategoryIcon.tsx';
@@ -361,11 +362,7 @@ export function CompanyDrawer({
   const mvaRegistered = contractor.isBranch
     ? Boolean(brreg?.registrertIMvaregisteret) || contractor.isMva
     : (brreg?.registrertIMvaregisteret ?? contractor.isMva);
-  const orgFormText = brreg?.organisasjonsform
-    ? `${brreg.organisasjonsform.kode}${
-        brreg.organisasjonsform.beskrivelse ? ` · ${brreg.organisasjonsform.beskrivelse}` : ''
-      }`
-    : null;
+  const orgFormText = translateOrgForm(lang, brreg?.organisasjonsform);
   const foundedYear = brreg?.stiftelsesdato ? brreg.stiftelsesdato.slice(0, 4) : null;
   const websiteUrl = normalizeWebsiteUrl(brreg?.hjemmeside);
 
@@ -375,7 +372,7 @@ export function CompanyDrawer({
     : contractor.orgnr;
 
   const proffUrl = `https://www.proff.no/bransjes%C3%B8k?q=${encodeURIComponent(contractor.orgnr)}`;
-  const brregUrl = `https://virksomhet.brreg.no/nb/oppslag/enheter/${encodeURIComponent(brregOrgnr)}`;
+  const brregUrl = `https://virksomhet.brreg.no/${lang === 'en' ? 'en' : 'nb'}/oppslag/enheter/${encodeURIComponent(brregOrgnr)}`;
   const dibkUrl = `https://sgregister.dibk.no/enterprises/${encodeURIComponent(sgOrgnr)}`;
 
   const handleCopyOrgnr = async () => {
@@ -534,8 +531,15 @@ export function CompanyDrawer({
 
               {contractor.sgSummary && contractor.sgSummary.areas.length > 0 && (
                 <div className="mt-2.5">
-                  <div className="mb-1 text-[11px] font-semibold tracking-wider text-amber-900/80 uppercase">
-                    {t.drawer.approvalAreas}
+                  <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                    <span className="text-[11px] font-semibold tracking-wider text-amber-900/80 uppercase">
+                      {t.drawer.approvalAreas}
+                    </span>
+                    {t.drawer.approvalAreasNote && (
+                      <span className="text-[10px] font-normal text-amber-800/75">
+                        {t.drawer.approvalAreasNote}
+                      </span>
+                    )}
                   </div>
                   <ul className="space-y-1 text-xs text-amber-950">
                     {contractor.sgSummary.areas.map((area) => (
@@ -667,15 +671,22 @@ export function CompanyDrawer({
             )}
 
             {/* NACE code from live Brreg */}
-            {brreg?.naeringskode1?.kode && (
-              <div className="px-3.5 py-2.5">
-                <dt className="text-xs font-medium text-slate-500">{t.drawer.naceLabel}</dt>
-                <dd className="mt-0.5 text-xs text-slate-800">
-                  <span className="font-mono font-medium">{brreg.naeringskode1.kode}</span>
-                  {brreg.naeringskode1.beskrivelse ? ` — ${brreg.naeringskode1.beskrivelse}` : ''}
-                </dd>
-              </div>
-            )}
+            {brreg?.naeringskode1?.kode && (() => {
+              const naceDesc = translateNaceDescription(
+                lang,
+                brreg.naeringskode1.kode,
+                brreg.naeringskode1.beskrivelse
+              );
+              return (
+                <div className="px-3.5 py-2.5">
+                  <dt className="text-xs font-medium text-slate-500">{t.drawer.naceLabel}</dt>
+                  <dd className="mt-0.5 text-xs text-slate-800">
+                    <span className="font-mono font-medium">{brreg.naeringskode1.kode}</span>
+                    {naceDesc ? ` — ${naceDesc}` : ''}
+                  </dd>
+                </div>
+              );
+            })()}
           </dl>
 
           {/* 1-click External Links */}

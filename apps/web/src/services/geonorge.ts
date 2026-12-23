@@ -1,4 +1,5 @@
-import type { PlaceSearchResult } from '../types/contracts.ts';
+import type { Language, PlaceSearchResult } from '../types/contracts.ts';
+import { translatePlaceObjectType } from '../i18n/externalData.ts';
 
 const STEDSNAVN_URL = 'https://ws.geonorge.no/stedsnavn/v1/navn';
 const ADRESSER_URL = 'https://ws.geonorge.no/adresser/v1/sok';
@@ -46,7 +47,7 @@ function isValidNorwayCoord(lat: unknown, lon: unknown): lat is number {
   );
 }
 
-function mapStedsnavn(items: StedsnavnItem[]): PlaceSearchResult[] {
+function mapStedsnavn(items: StedsnavnItem[], lang: Language): PlaceSearchResult[] {
   const results: PlaceSearchResult[] = [];
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
@@ -60,12 +61,13 @@ function mapStedsnavn(items: StedsnavnItem[]): PlaceSearchResult[] {
 
     const kommune = item.kommuner?.[0]?.kommunenavn;
     const fylke = item.fylker?.[0]?.fylkesnavn;
-    const type = item.navneobjekttype;
+    const rawType = item.navneobjekttype;
+    const type = translatePlaceObjectType(lang, rawType);
     const subtitleParts = [type, kommune && kommune !== label ? kommune : fylke].filter(
       (v): v is string => Boolean(v && v.trim())
     );
 
-    const isBroad = type === 'Kommune' || type === 'By' || type === 'Tettsted';
+    const isBroad = rawType === 'Kommune' || rawType === 'By' || rawType === 'Tettsted';
     results.push({
       id: `place:${item.stedsnummer ?? i}:${lat}:${lon}`,
       kind: 'place',
@@ -109,7 +111,8 @@ function mapAdresser(items: AdresseItem[]): PlaceSearchResult[] {
 
 export async function searchGeonorge(
   query: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  lang: Language = 'no'
 ): Promise<PlaceSearchResult[]> {
   const trimmed = query.trim();
   if (trimmed.length < 2 || signal?.aborted) {
@@ -145,7 +148,7 @@ export async function searchGeonorge(
 
     const places =
       placesRes.status === 'fulfilled'
-        ? mapStedsnavn(placesRes.value.navn ?? placesRes.value.stedsnavn ?? [])
+        ? mapStedsnavn(placesRes.value.navn ?? placesRes.value.stedsnavn ?? [], lang)
         : [];
     const addresses =
       addressesRes.status === 'fulfilled'
