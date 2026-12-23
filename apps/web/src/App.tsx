@@ -13,7 +13,7 @@ import { MapView } from './components/MapView.tsx';
 import { SearchFilterBar } from './components/SearchFilterBar.tsx';
 import { ShortlistDrawer } from './components/ShortlistDrawer.tsx';
 import { useUrlState } from './hooks/useUrlState.ts';
-import { formatAttributionDate, getInitialLanguage, saveLanguage } from './i18n/index.ts';
+import { formatAttributionDate, getInitialLanguage, getMessages, saveLanguage } from './i18n/index.ts';
 import { loadShortlist, saveShortlist } from './services/shortlist.ts';
 import type {
   CategoryCounts,
@@ -134,6 +134,7 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.lang = lang === 'no' ? 'nb' : 'en';
+    document.title = getMessages(lang).appTitle;
   }, [lang]);
 
   useEffect(() => {
@@ -553,9 +554,7 @@ export default function App() {
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-slate-100 text-slate-900">
       <main className="relative h-full w-full">
-        <h1 className="sr-only">
-          {lang === 'no' ? 'Norsk Entreprenørkart' : 'Norwegian Contractor Map'}
-        </h1>
+        <h1 className="sr-only">{getMessages(lang).appTitle}</h1>
 
         <MapView
           worker={worker}

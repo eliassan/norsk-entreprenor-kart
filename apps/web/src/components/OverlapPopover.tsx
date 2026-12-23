@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Award, MapPin, Users, X } from 'lucide-react';
 import { CATEGORY_BY_ID } from '@norsk-entreprenor-kart/shared';
 import type { OverlapPopoverProps } from '../types/contracts.ts';
+import { getMessages } from '../i18n/index.ts';
 import { CategoryBadge } from './CategoryIcon.tsx';
 
 const VIEWPORT_MARGIN = 12;
@@ -107,6 +108,7 @@ export function OverlapPopover({
     return null;
   }
 
+  const t = getMessages(lang);
   const displayCount = Math.max(contractors.length, totalCount ?? 0);
   const allApprox =
     contractors.length > 0 && contractors.every((c) => c.isApproxCoords);
@@ -171,9 +173,7 @@ export function OverlapPopover({
             lang === 'en'
               ? `${contractor.emp} emp.`
               : `${contractor.emp} ans.`;
-          const sgText = contractor.sgSummary
-            ? `Sentral godkjenning · tk ${contractor.sgSummary.maxClass}`
-            : 'Sentral godkjenning';
+          const sgText = t.map.approvedBadge(contractor.sgSummary?.maxClass ?? 0);
 
           return (
             <li key={contractor.orgnr}>
@@ -208,7 +208,7 @@ export function OverlapPopover({
                     </span>
                     {contractor.isEnk ? (
                       <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
-                        ENK
+                        {t.map.enkBadge}
                       </span>
                     ) : (
                       contractor.isApproxCoords &&

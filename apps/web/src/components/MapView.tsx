@@ -17,6 +17,7 @@ import type {
   MapViewport,
   WorkerResponse,
 } from '../types/contracts.ts';
+import { getMessages } from '../i18n/index.ts';
 import { CategoryBadge, registerCategoryPinSprites } from './CategoryIcon.tsx';
 import {
   countStackedNeighbors,
@@ -948,6 +949,7 @@ export function MapView({
     });
   }, [flyToTarget?.seq]);
 
+  const t = getMessages(lang);
   const mapAriaLabel =
     lang === 'en' ? 'Interactive contractor map' : 'Interaktivt entreprenørkart';
 
@@ -998,15 +1000,14 @@ export function MapView({
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
               {hoverState.isApproved && (
                 <span className="inline-flex items-center rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 ring-1 ring-amber-300/70">
-                  Sentral godkjenning
-                  {hoverState.sgMaxClass > 0 ? ` · tk ${hoverState.sgMaxClass}` : ''}
+                  {t.map.approvedBadge(hoverState.sgMaxClass)}
                 </span>
               )}
               {hoverState.isApproxCoords && (
                 <span className="inline-flex items-center rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 ring-1 ring-slate-300/70">
                   {lang === 'en' ? 'Approximate area' : 'Omtrentlig område'}
                   {hoverState.poststed ? ` · ${hoverState.poststed}` : ''}
-                  {hoverState.isEnk ? ' · ENK' : ''}
+                  {hoverState.isEnk ? ` · ${t.map.enkBadge}` : ''}
                 </span>
               )}
               {hoverState.extraCount > 0 && (

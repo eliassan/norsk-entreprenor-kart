@@ -110,4 +110,46 @@ describe('OverlapPopover', () => {
     expect(screen.getByRole('heading', { name: '125 contractors in BERGEN' })).toBeInTheDocument();
     expect(screen.getByText('Showing 2 of 125')).toBeInTheDocument();
   });
+
+  it('localizes approved and sole proprietor badges in EN and NO', () => {
+    const contractors = [
+      makeContractor({
+        orgnr: '900000001',
+        name: 'Ola Snekker ENK',
+        isEnk: true,
+        isApproved: true,
+        sgSummary: { maxClass: 2, areas: [] },
+      }),
+      makeContractor({
+        orgnr: '900000002',
+        name: 'Bygg B AS',
+      }),
+    ];
+
+    const { rerender } = render(
+      <OverlapPopover
+        contractors={contractors}
+        position={{ x: 200, y: 200 }}
+        lang="en"
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('Central approval · Class 2')).toBeInTheDocument();
+    expect(screen.getByText('Sole prop.')).toBeInTheDocument();
+
+    rerender(
+      <OverlapPopover
+        contractors={contractors}
+        position={{ x: 200, y: 200 }}
+        lang="no"
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('Sentral godkjenning · tk 2')).toBeInTheDocument();
+    expect(screen.getByText('ENK')).toBeInTheDocument();
+  });
 });
