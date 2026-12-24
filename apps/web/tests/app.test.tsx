@@ -537,4 +537,66 @@ describe('App', () => {
       expect(screen.getByTestId('company-drawer')).toBeInTheDocument();
     });
   });
+
+  it('updates document.title dynamically, links to directory/guides, and copies share link', async () => {
+    const user = userEvent.setup();
+    const writeTextMock = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: writeTextMock },
+    });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        if (String(input).endsWith('data/mock-contractors.json')) {
+          return new Response(JSON.stringify(mockDataset), { status: 200 });
+        }
+        return new Response(null, { status: 404 });
+      })
+    );
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('map-view')).toHaveAttribute('data-ready', 'true');
+    });
+
+    expect(document.title).toBe(
+      'Norsk Entreprenørkart – Finn bygg-, anleggs- og håndverksbedrifter med Sentral godkjenning'
+    );
+
+    const footer = screen.getByRole('contentinfo');
+    expect(footer.querySelector('a[href="/fag/"]')).toHaveTextContent('Fag & steder');
+    expect(footer.querySelector('a[href="/guider/sentral-godkjenning/"]')).toHaveTextContent(
+      'Guider'
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Toggle Cat 0' }));
+    await waitFor(() => {
+      expect(document.title).toBe('Bygg & Totalentreprenør – Norsk Entreprenørkart');
+    });
+
+    await user.click(screen.getByTestId('mock-select-first'));
+    await waitFor(() => {
+      expect(document.title).toContain(mockDataset.name[0]);
+      expect(document.title).toContain('Norsk Entreprenørkart');
+    });
+
+    const shareButton = screen.getByRole('button', { name: 'Kopier lenke til kartvisningen' });
+    await user.click(shareButton);
+    await waitFor(() => {
+      expect(writeTextMock).toHaveBeenCalledWith(window.location.href);
+    });
+    expect(screen.getByRole('button', { name: 'Kopiert!' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'EN' }));
+    await waitFor(() => {
+      expect(document.title).toContain('Norwegian Contractor Map');
+    });
+    expect(footer.querySelector('a[href="/fag/"]')).toHaveTextContent('Directory');
+    expect(footer.querySelector('a[href="/guider/sentral-godkjenning/"]')).toHaveTextContent(
+      'Guides'
+    );
+  });
 });

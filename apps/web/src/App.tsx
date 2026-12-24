@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Bookmark, Info, RefreshCw, X } from 'lucide-react';
+import { AlertTriangle, Bookmark, Check, Info, RefreshCw, Share2, X } from 'lucide-react';
 import {
+  buildPageTitle,
   unpackContractor,
   type CategoryId,
   type ContractorRecord,
@@ -13,7 +14,7 @@ import { MapView } from './components/MapView.tsx';
 import { SearchFilterBar } from './components/SearchFilterBar.tsx';
 import { ShortlistDrawer } from './components/ShortlistDrawer.tsx';
 import { useUrlState } from './hooks/useUrlState.ts';
-import { formatAttributionDate, getInitialLanguage, saveLanguage } from './i18n/index.ts';
+import { formatAttributionDate, getInitialLanguage, getMessages, saveLanguage } from './i18n/index.ts';
 import { loadShortlist, saveShortlist } from './services/shortlist.ts';
 import type {
   CategoryCounts,
@@ -83,6 +84,9 @@ export default function App() {
   } = useUrlState();
 
   const [lang, setLang] = useState<Language>(() => getInitialLanguage());
+  const t = useMemo(() => getMessages(lang), [lang]);
+  const [linkCopied, setLinkCopied] = useState<boolean>(false);
+  const linkCopiedTimerRef = useRef<number | null>(null);
   const [dataset, setDataset] = useState<ContractorsDataset | null>(null);
   const [generatedAt, setGeneratedAt] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(true);
@@ -135,6 +139,14 @@ export default function App() {
   useEffect(() => {
     document.documentElement.lang = lang === 'no' ? 'nb' : 'en';
   }, [lang]);
+
+  useEffect(() => {
+    return () => {
+      if (linkCopiedTimerRef.current !== null) {
+        window.clearTimeout(linkCopiedTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -276,6 +288,63 @@ export default function App() {
     () => (urlState.org ? getContractorByOrgnr(urlState.org) : null),
     [urlState.org, getContractorByOrgnr]
   );
+
+  useEffect(() => {
+    document.title = buildPageTitle({
+      lang,
+      contractorName: selectedContractor?.name,
+      contractorPoststed: selectedContractor?.poststed,
+      categoryIds: urlState.categories,
+      sgOnly: urlState.sgOnly,
+    });
+  }, [
+    lang,
+    selectedContractor?.name,
+    selectedContractor?.poststed,
+    urlState.categories,
+    urlState.sgOnly,
+  ]);
+
+  const handleShareView = useCallback(async () => {
+    if (typeof window === 'undefined') return;
+    const url = window.location.href;
+    let copied = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+
+    if (!copied && typeof document !== 'undefined') {
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = url;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        copied = document.execCommand('copy');
+        document.body.removeChild(textarea);
+      } catch {
+        copied = false;
+      }
+    }
+
+    if (copied) {
+      setLinkCopied(true);
+      if (linkCopiedTimerRef.current !== null) {
+        window.clearTimeout(linkCopiedTimerRef.current);
+      }
+      linkCopiedTimerRef.current = window.setTimeout(() => {
+        setLinkCopied(false);
+        linkCopiedTimerRef.current = null;
+      }, 2000);
+    }
+  }, []);
 
   const shortlistSet = useMemo(() => new Set(shortlistOrgnrs), [shortlistOrgnrs]);
 
@@ -547,6 +616,14 @@ export default function App() {
       >
         {lang === 'en' ? 'Privacy' : 'Personvern'}
       </a>
+      {' · '}
+      <a href="/fag/" className={footerLinkClass}>
+        {t.footer.directory}
+      </a>
+      {' · '}
+      <a href="/guider/sentral-godkjenning/" className={footerLinkClass}>
+        {t.footer.guides}
+      </a>
     </>
   );
 
@@ -599,6 +676,27 @@ export default function App() {
               onResetAllFilters={resetFilters}
               topRightSlot={
                 <>
+                  <button
+                    type="button"
+                    onClick={handleShareView}
+                    aria-label={linkCopied ? t.share.linkCopied : t.share.shareViewAria}
+                    title={linkCopied ? t.share.linkCopied : t.share.shareViewAria}
+                    className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 sm:px-3 ${
+                      linkCopied
+                        ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
+                        : 'bg-slate-100/80 text-slate-800 hover:bg-slate-200/70'
+                    }`}
+                  >
+                    {linkCopied ? (
+                      <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                    ) : (
+                      <Share2 className="h-3.5 w-3.5 shrink-0 text-slate-600" aria-hidden="true" />
+                    )}
+                    <span className="hidden sm:inline">
+                      {linkCopied ? t.share.linkCopied : t.share.shareView}
+                    </span>
+                  </button>
+
                   <button
                     type="button"
                     aria-expanded={shortlistOpen}

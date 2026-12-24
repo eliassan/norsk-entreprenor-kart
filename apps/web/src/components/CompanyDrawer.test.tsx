@@ -370,4 +370,39 @@ describe('CompanyDrawer MVA status', () => {
       .map((el) => el.getAttribute('href') ?? '');
     expect(hrefs.some((href) => href.includes('google.com/maps'))).toBe(false);
   });
+
+  it('copies a shareable company link with org query param', async () => {
+    const writeTextMock = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: writeTextMock },
+    });
+    vi.mocked(fetchBrregDetail).mockResolvedValue({
+      orgnr: baseContractor.orgnr,
+      navn: baseContractor.name,
+      fetchedLive: false,
+    });
+
+    render(
+      <CompanyDrawer
+        contractor={baseContractor}
+        lang="no"
+        isShortlisted={false}
+        onToggleShortlist={() => {}}
+        onClose={() => {}}
+      />
+    );
+
+    await waitFor(() => expect(fetchBrregDetail).toHaveBeenCalledTimes(1));
+
+    const shareButton = screen.getByRole('button', { name: 'Del firmalenke' });
+    fireEvent.click(shareButton);
+
+    await waitFor(() => {
+      expect(writeTextMock).toHaveBeenCalledTimes(1);
+    });
+    const copiedUrl = String(writeTextMock.mock.calls[0][0]);
+    expect(copiedUrl).toContain(`org=${baseContractor.orgnr}`);
+    expect(screen.getByRole('button', { name: 'Kopiert!' })).toBeInTheDocument();
+  });
 });

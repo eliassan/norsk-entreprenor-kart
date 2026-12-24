@@ -18,6 +18,7 @@ import {
   Info,
   Loader2,
   MapPin,
+  Share2,
   Star,
   Users,
   X,
@@ -91,6 +92,7 @@ export function CompanyDrawer({
   const [brreg, setBrreg] = useState<BrregDetail | null>(null);
   const [loadingLive, setLoadingLive] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
   const [dragY, setDragY] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const [isDismissing, setIsDismissing] = useState(false);
@@ -296,6 +298,7 @@ export function CompanyDrawer({
 
   useEffect(() => {
     setCopied(false);
+    setShareCopied(false);
     if (!contractor) {
       setBrreg(null);
       setLoadingLive(false);
@@ -340,6 +343,12 @@ export function CompanyDrawer({
     const timer = setTimeout(() => setCopied(false), 2000);
     return () => clearTimeout(timer);
   }, [copied]);
+
+  useEffect(() => {
+    if (!shareCopied) return;
+    const timer = setTimeout(() => setShareCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [shareCopied]);
 
   if (!contractor) {
     return null;
@@ -386,6 +395,40 @@ export function CompanyDrawer({
       setCopied(true);
     } catch {
       setCopied(false);
+    }
+  };
+
+  const handleShareCompany = async () => {
+    if (typeof window === 'undefined') return;
+    const shareUrl = new URL(window.location.href);
+    shareUrl.searchParams.set('org', contractor.orgnr);
+    const url = shareUrl.toString();
+    let ok = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        ok = true;
+      }
+    } catch {
+      ok = false;
+    }
+    if (!ok && typeof document !== 'undefined') {
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = url;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        ok = document.execCommand('copy');
+        document.body.removeChild(textarea);
+      } catch {
+        ok = false;
+      }
+    }
+    if (ok) {
+      setShareCopied(true);
     }
   };
 
@@ -473,6 +516,24 @@ export function CompanyDrawer({
           </div>
 
           <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              onClick={handleShareCompany}
+              aria-label={shareCopied ? t.drawer.copied : t.drawer.shareCompany}
+              title={shareCopied ? t.drawer.copied : t.drawer.shareCompany}
+              className={`flex h-9 w-9 items-center justify-center rounded-lg border transition-colors focus-visible:outline-2 focus-visible:outline-blue-600 ${
+                shareCopied
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-600 hover:bg-emerald-100'
+                  : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-900'
+              }`}
+            >
+              {shareCopied ? (
+                <Check className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+              ) : (
+                <Share2 className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
+
             <button
               type="button"
               onClick={() => onToggleShortlist(contractor.orgnr)}

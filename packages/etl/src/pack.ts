@@ -49,6 +49,8 @@ export function buildContractorsDataset(
 
   const poststeder: string[] = [];
   const poststedMap = new Map<string, number>();
+  const kommuner: string[] = [];
+  const kommuneMap = new Map<string, number>();
 
   const orgnr: string[] = [];
   const parentOrgnr: (string | null)[] = [];
@@ -59,6 +61,7 @@ export function buildContractorsDataset(
   const flags: number[] = [];
   const emp: number[] = [];
   const poststedIdx: number[] = [];
+  const kommuneIdx: number[] = [];
   const sgSummary: Record<string, SgSummary> = {};
 
   let approvedCount = 0;
@@ -73,6 +76,14 @@ export function buildContractorsDataset(
       poststeder.push(cleanPoststed);
     }
 
+    const cleanKommune = (row.kommune?.trim() || cleanPoststed).toUpperCase();
+    let kIdx = kommuneMap.get(cleanKommune);
+    if (kIdx === undefined) {
+      kIdx = kommuner.length;
+      kommuneMap.set(cleanKommune, kIdx);
+      kommuner.push(cleanKommune);
+    }
+
     orgnr.push(row.orgnr);
     parentOrgnr.push(row.parentOrgnr);
     name.push(row.name);
@@ -82,6 +93,7 @@ export function buildContractorsDataset(
     flags.push(row.flags);
     emp.push(Math.max(0, Math.round(row.emp)));
     poststedIdx.push(pIdx);
+    kommuneIdx.push(kIdx);
 
     if ((row.flags & FLAG_SENTRAL_GODKJENNING) !== 0) {
       approvedCount++;
@@ -119,6 +131,8 @@ export function buildContractorsDataset(
     flags,
     emp,
     poststedIdx,
+    kommuner,
+    kommuneIdx,
     sgSummary,
   };
 

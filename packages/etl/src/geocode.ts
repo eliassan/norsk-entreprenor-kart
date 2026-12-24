@@ -55,6 +55,7 @@ export interface GeocodedContractor {
   flags: number;
   emp: number;
   poststed: string;
+  kommune?: string;
   matchType: Exclude<GeocodeMatchType, 'dropped'>;
 }
 
@@ -766,6 +767,7 @@ export function geocodeCandidates(
       flags,
       emp: candidate.emp,
       poststed: match.poststed,
+      kommune: candidate.address?.kommune?.trim() || '',
       matchType: match.matchType,
     });
   }

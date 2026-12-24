@@ -32,6 +32,8 @@ export interface ContractorsDataset {
   flags: number[];               // Bitmask of FLAG_*
   emp: number[];                 // Employee count (0 when unknown/solo ENK)
   poststedIdx: number[];         // Index into poststeder[]
+  kommuner?: string[];           // Optional deduplicated municipality lookup table
+  kommuneIdx?: number[];         // Optional index into kommuner[]
   sgSummary: Record<string, SgSummary>; // Keyed by orgnr (or parentOrgnr if branch inherits)
 }
 
@@ -54,6 +56,7 @@ export interface ContractorRecord {
   flags: number;
   emp: number;
   poststed: string;
+  kommune?: string;
   sgSummary: SgSummary | null;
   isApproved: boolean;
   isMva: boolean;
@@ -84,6 +87,10 @@ export function getSgSummary(dataset: ContractorsDataset, index: number): SgSumm
 export function unpackContractor(dataset: ContractorsDataset, index: number): ContractorRecord {
   const flags = dataset.flags[index] ?? 0;
   const poststedIdx = dataset.poststedIdx[index] ?? 0;
+  const kommune =
+    dataset.kommuner && dataset.kommuneIdx
+      ? (dataset.kommuner[dataset.kommuneIdx[index] ?? 0] ?? '')
+      : undefined;
   return {
     index,
     orgnr: dataset.orgnr[index],
@@ -95,6 +102,7 @@ export function unpackContractor(dataset: ContractorsDataset, index: number): Co
     flags,
     emp: dataset.emp[index] ?? 0,
     poststed: dataset.poststeder[poststedIdx] ?? '',
+    ...(kommune !== undefined ? { kommune } : {}),
     sgSummary: getSgSummary(dataset, index),
     isApproved: hasFlag(flags, FLAG_SENTRAL_GODKJENNING),
     isMva: hasFlag(flags, FLAG_MVA),
