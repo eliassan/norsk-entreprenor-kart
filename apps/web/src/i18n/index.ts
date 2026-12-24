@@ -3,6 +3,7 @@ import type { CompanySizeFilter, Language } from '../types/contracts.ts';
 export const LANG_STORAGE_KEY = 'norsk-entreprenor-kart:lang';
 
 export interface Messages {
+  appTitle: string;
   search: {
     placeholder: string;
     inputLabel: string;
@@ -32,6 +33,7 @@ export interface Messages {
     sentralGodkjenning: string;
     tiltaksklasse: (cls: 1 | 2 | 3) => string;
     approvalAreas: string;
+    approvalAreasNote: string | null;
     inheritedFromParent: (parentOrgnr: string) => string;
     addToShortlist: string;
     removeFromShortlist: string;
@@ -108,10 +110,15 @@ export interface Messages {
     legendApprox: string;
     legendPostalHub: string;
   };
+  map: {
+    approvedBadge: (maxClass: 0 | 1 | 2 | 3) => string;
+    enkBadge: string;
+  };
 }
 
 export const MESSAGES: Record<Language, Messages> = {
   no: {
+    appTitle: 'Norsk Entreprenørkart',
     search: {
       placeholder: 'Søk firma, org.nr, sted eller adresse…',
       inputLabel: 'Søk etter entreprenør, sted eller adresse',
@@ -142,6 +149,7 @@ export const MESSAGES: Record<Language, Messages> = {
       sentralGodkjenning: 'Sentral godkjenning',
       tiltaksklasse: (cls) => `Tiltaksklasse ${cls}`,
       approvalAreas: 'Godkjenningsområder',
+      approvalAreasNote: null,
       inheritedFromParent: (parentOrgnr) => `Via hovedenhet ${parentOrgnr}`,
       addToShortlist: 'Lagre i huskeliste',
       removeFromShortlist: 'Fjern fra huskeliste',
@@ -224,8 +232,13 @@ export const MESSAGES: Record<Language, Messages> = {
       legendApprox: 'Postnummerområde (ENK / omtrentlig)',
       legendPostalHub: 'Flere i samme postnummerområde',
     },
+    map: {
+      approvedBadge: (cls) => (cls > 0 ? `Sentral godkjenning · tk ${cls}` : 'Sentral godkjenning'),
+      enkBadge: 'ENK',
+    },
   },
   en: {
+    appTitle: 'Norwegian Contractor Map',
     search: {
       placeholder: 'Search company, org.no, city or address…',
       inputLabel: 'Search for contractor, place or address',
@@ -242,20 +255,21 @@ export const MESSAGES: Record<Language, Messages> = {
       placeLabel: 'Place',
       addressLabel: 'Address',
       allCategories: 'All',
-      sgToggleLabel: 'Only Sentral godkjenning approved',
-      sgToggleShort: 'Sentral godkjenning',
+      sgToggleLabel: 'Central approval only',
+      sgToggleShort: 'Central approval',
       countShowing: (filtered, total) =>
         `${filtered.toLocaleString('en-US')} of ${total.toLocaleString('en-US')}`,
       countLoading: 'Loading…',
-      approvedTag: 'SG',
+      approvedTag: 'Approved',
       categoryFilterLabel: 'Trade categories',
     },
     drawer: {
       close: 'Close company details',
       companyDetailsTitle: 'Company details',
-      sentralGodkjenning: 'Sentral godkjenning',
+      sentralGodkjenning: 'Central approval',
       tiltaksklasse: (cls) => `Approval class ${cls}`,
       approvalAreas: 'Approval areas',
+      approvalAreasNote: 'Official Norwegian DiBK terms',
       inheritedFromParent: (parentOrgnr) => `Via parent entity ${parentOrgnr}`,
       addToShortlist: 'Save to shortlist',
       removeFromShortlist: 'Remove from shortlist',
@@ -303,7 +317,7 @@ export const MESSAGES: Record<Language, Messages> = {
       removeItem: (name) => `Remove ${name} from shortlist`,
       selectItem: (name) => `Show ${name} on map`,
       countBadge: (count) => `${count} saved`,
-      approved: 'Sentral godkjenning',
+      approved: 'Central approval',
     },
     filters: {
       buttonLabel: 'Filters',
@@ -337,6 +351,10 @@ export const MESSAGES: Record<Language, Messages> = {
       legendExact: 'Exact street address',
       legendApprox: 'Postal area (sole proprietor / approx.)',
       legendPostalHub: 'Multiple in same postal area',
+    },
+    map: {
+      approvedBadge: (cls) => (cls > 0 ? `Central approval · Class ${cls}` : 'Central approval'),
+      enkBadge: 'Sole prop.',
     },
   },
 };

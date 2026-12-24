@@ -605,9 +605,7 @@ export default function App() {
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-slate-100 text-slate-900">
       <main className="relative h-full w-full">
-        <h1 className="sr-only">
-          {lang === 'no' ? 'Norsk Entreprenørkart' : 'Norwegian Contractor Map'}
-        </h1>
+        <h1 className="sr-only">{t.appTitle}</h1>
 
         <MapView
           worker={worker}

@@ -86,7 +86,24 @@ describe('i18n', () => {
   });
 
   it('provides localized dictionaries for both languages', () => {
-    expect(getMessages('no').search.nearMe).toBe('Nær meg');
-    expect(getMessages('en').search.nearMe).toBe('Near me');
+    const no = getMessages('no');
+    const en = getMessages('en');
+    expect(no.appTitle).toBe('Norsk Entreprenørkart');
+    expect(en.appTitle).toBe('Norwegian Contractor Map');
+    expect(no.search.nearMe).toBe('Nær meg');
+    expect(en.search.nearMe).toBe('Near me');
+    expect(en.search.sgToggleLabel).toBe('Central approval only');
+    expect(en.search.sgToggleShort).toBe('Central approval');
+    expect(en.search.approvedTag).toBe('Approved');
+    expect(en.drawer.sentralGodkjenning).toBe('Central approval');
+    expect(no.drawer.approvalAreasNote).toBeNull();
+    expect(en.drawer.approvalAreasNote).toBe('Official Norwegian DiBK terms');
+    expect(en.shortlist.approved).toBe('Central approval');
+    expect(no.map.approvedBadge(2)).toBe('Sentral godkjenning · tk 2');
+    expect(no.map.approvedBadge(0)).toBe('Sentral godkjenning');
+    expect(en.map.approvedBadge(2)).toBe('Central approval · Class 2');
+    expect(en.map.approvedBadge(0)).toBe('Central approval');
+    expect(no.map.enkBadge).toBe('ENK');
+    expect(en.map.enkBadge).toBe('Sole prop.');
   });
 });

@@ -418,4 +418,111 @@ describe('CompanyDrawer MVA status', () => {
     expect(copiedUrl).not.toContain('sg=1');
     expect(screen.getByRole('button', { name: 'Kopiert!' })).toBeInTheDocument();
   });
+
+  it('translates Org. form, NACE description, and Brreg URL in EN while preserving DiBK areas in Norwegian', async () => {
+    vi.mocked(fetchBrregDetail).mockResolvedValue({
+      orgnr: '975022919',
+      navn: 'Nossum Rør AS',
+      organisasjonsform: {
+        kode: 'BEDR',
+        beskrivelse: 'Underenhet til næringsdrivende og offentlig forvaltning',
+      },
+      naeringskode1: {
+        kode: '43.221',
+        beskrivelse: 'Rørleggerarbeid',
+      },
+      antallAnsatte: 12,
+      registrertIMvaregisteret: true,
+      fetchedLive: true,
+    });
+
+    const { rerender } = render(
+      <CompanyDrawer
+        contractor={{
+          ...baseContractor,
+          isApproved: true,
+          sgSummary: {
+            maxClass: 2,
+            areas: ['UTF: Sanitærinstallasjoner (tk 2)'],
+          },
+        }}
+        lang="en"
+        isShortlisted={false}
+        onToggleShortlist={() => {}}
+        onClose={() => {}}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('BEDR · Sub-entity')).toBeInTheDocument();
+    });
+
+    expect(screen.getByText('— Plumbing installation')).toBeInTheDocument();
+    expect(screen.getByText('Central approval')).toBeInTheDocument();
+    expect(screen.getByText('Official Norwegian DiBK terms')).toBeInTheDocument();
+    expect(screen.getByText('UTF: Sanitærinstallasjoner (tk 2)')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Brønnøysundregistrene' })
+    ).toHaveAttribute('href', 'https://virksomhet.brreg.no/en/oppslag/enheter/912345678');
+
+    rerender(
+      <CompanyDrawer
+        contractor={{
+          ...baseContractor,
+          isApproved: true,
+          sgSummary: {
+            maxClass: 2,
+            areas: ['UTF: Sanitærinstallasjoner (tk 2)'],
+          },
+        }}
+        lang="no"
+        isShortlisted={false}
+        onToggleShortlist={() => {}}
+        onClose={() => {}}
+      />
+    );
+
+    expect(screen.queryByText('Official Norwegian DiBK terms')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Brønnøysundregistrene' })
+    ).toHaveAttribute('href', 'https://virksomhet.brreg.no/nb/oppslag/enheter/912345678');
+  });
+
+  it('translates AS Org. form and SN2025 41.000 NACE description in EN', async () => {
+    vi.mocked(fetchBrregDetail).mockResolvedValue({
+      orgnr: '912345678',
+      navn: 'Norsk Bygg AS',
+      organisasjonsform: {
+        kode: 'AS',
+        beskrivelse: 'Aksjeselskap',
+      },
+      naeringskode1: {
+        kode: '41.000',
+        beskrivelse: 'Oppføring av bygninger',
+      },
+      fetchedLive: true,
+    });
+
+    render(
+      <CompanyDrawer
+        contractor={{
+          ...baseContractor,
+          orgnr: '912345678',
+          parentOrgnr: null,
+          isBranch: false,
+        }}
+        lang="en"
+        isShortlisted={false}
+        onToggleShortlist={() => {}}
+        onClose={() => {}}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('AS · Private limited company')).toBeInTheDocument();
+    });
+    expect(
+      screen.getByText('— Construction of residential and non-residential buildings')
+    ).toBeInTheDocument();
+  });
 });

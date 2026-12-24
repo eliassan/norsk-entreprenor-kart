@@ -353,6 +353,9 @@ describe('App', () => {
 
     const footer = screen.getByRole('contentinfo');
     expect(document.documentElement.lang).toBe('nb');
+    expect(document.title).toBe(
+      'Norsk Entreprenørkart – Finn bygg-, anleggs- og håndverksbedrifter med Sentral godkjenning'
+    );
     expect(footer).toHaveTextContent(formatAttribution('no', mockDataset.generatedAt));
     expect(footer).toHaveTextContent(
       '© OpenStreetMap-bidragsytere · OpenFreeMap · © OpenMapTiles · Data: Brønnøysundregistrene (NLOD 2.0), Kartverket (CC BY 4.0), Datakilde: DiBK (hentet '
@@ -369,6 +372,9 @@ describe('App', () => {
     await user.click(screen.getByRole('button', { name: 'EN' }));
 
     expect(document.documentElement.lang).toBe('en');
+    expect(document.title).toBe(
+      'Norwegian Contractor Map – Find Construction & Trades Contractors in Norway'
+    );
     expect(footer).toHaveTextContent(formatAttribution('en', mockDataset.generatedAt));
     expect(footer).toHaveTextContent(
       '© OpenStreetMap contributors · OpenFreeMap · © OpenMapTiles · Data: Brønnøysundregistrene (NLOD 2.0), Kartverket (CC BY 4.0), Source: DiBK (fetched 2026-12-13, CC BY 4.0)'
@@ -379,6 +385,9 @@ describe('App', () => {
 
     await user.click(screen.getByRole('button', { name: 'NO' }));
     expect(document.documentElement.lang).toBe('nb');
+    expect(document.title).toBe(
+      'Norsk Entreprenørkart – Finn bygg-, anleggs- og håndverksbedrifter med Sentral godkjenning'
+    );
     expect(footer).toHaveTextContent(formatAttribution('no', mockDataset.generatedAt));
 
     // Verify mobile collapsible attribution pill toggles popover with clickable links
