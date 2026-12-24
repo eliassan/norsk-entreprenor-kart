@@ -141,10 +141,10 @@ describe('Columnar dataset packing & ETL orchestration', () => {
       expect(unpacked.isBranch).toBe(true);
       expect(getSgSummary(result.dataset, branchIdx)?.maxClass).toBe(2);
 
-      // Falls back to poststed when kommune is omitted
+      // Leaves kommune empty when omitted so static SEO fallback can normalize poststed
       const fallbackIdx = result.dataset.orgnr.indexOf('911000001');
-      expect(unpackContractor(result.dataset, fallbackIdx).kommune).toBe('BERGEN');
-      expect(result.dataset.kommuner).toEqual(['BERGEN', 'OSLO']);
+      expect(unpackContractor(result.dataset, fallbackIdx).kommune).toBe('');
+      expect(result.dataset.kommuner).toEqual(['', 'OSLO']);
 
       const files = await readdir(outDir);
       expect(files).toContain('mock-contractors.json');

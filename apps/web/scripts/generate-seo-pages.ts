@@ -106,7 +106,7 @@ const POSTSTED_TO_CITY_FALLBACK: Record<string, string> = {
   LODDEFJORD: 'BERGEN',
   PARADIS: 'BERGEN',
   MINDE: 'BERGEN',
-  FLOA: 'BERGEN',
+  FLAKTVEIT: 'BERGEN',
   BLOMSTERDALEN: 'BERGEN',
   FANAHAMMEREN: 'BERGEN',
   'YTRE ARNA': 'BERGEN',
@@ -133,7 +133,6 @@ const POSTSTED_TO_CITY_FALLBACK: Record<string, string> = {
   // Stavanger
   HUNDVÅG: 'STAVANGER',
   HAFRSFJORD: 'STAVANGER',
-  TANGE: 'STAVANGER',
   MADLA: 'STAVANGER',
   RENNESØY: 'STAVANGER',
   // Drammen
@@ -160,7 +159,7 @@ const POSTSTED_TO_CITY_FALLBACK: Record<string, string> = {
   HEGGEDAL: 'ASKER',
   NESBRU: 'ASKER',
   BILLINGSTAD: 'ASKER',
-  VOLLEBEKK: 'ASKER',
+  VOLLEN: 'ASKER',
   VETTRE: 'ASKER',
   SÆTRE: 'ASKER',
   // Bærum
@@ -181,11 +180,12 @@ const POSTSTED_TO_CITY_FALLBACK: Record<string, string> = {
   // Lillestrøm
   SKEDSMOKORSET: 'LILLESTRØM',
   STRØMMEN: 'LILLESTRØM',
-  FJELLHAMAR: 'LILLESTRØM',
   FET: 'LILLESTRØM',
   SØRUMSAND: 'LILLESTRØM',
   FROGNER: 'LILLESTRØM',
   KJELLER: 'LILLESTRØM',
+  // Lørenskog
+  FJELLHAMAR: 'LØRENSKOG',
   // Nordre Follo
   SKI: 'NORDRE FOLLO',
   KOLBOTN: 'NORDRE FOLLO',
@@ -709,7 +709,7 @@ function renderLayout(opts: {
     <meta name="twitter:image" content="${escapeHtml(ogImageUrl)}" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <style>${SHARED_STYLES}</style>
+    <link rel="stylesheet" href="/seo.css" />
     ${jsonLdScripts}
   </head>
   <body>
@@ -877,6 +877,8 @@ export async function generateSeoSite(options: GenerateSeoOptions = {}): Promise
   const minComboCount = options.minComboCount ?? 5;
 
   const { dataset, generatedAt } = await loadDatasetFromDist(distDir);
+  await mkdir(distDir, { recursive: true });
+  await writeFile(path.join(distDir, 'seo.css'), `${SHARED_STYLES.trim()}\n`, 'utf8');
   const lastmod = extractLastmod(generatedAt);
   const hasKommuner =
     Array.isArray(dataset.kommuner) &&
@@ -1348,12 +1350,13 @@ export async function generateSeoSite(options: GenerateSeoOptions = {}): Promise
         )
         .join('\n');
 
+      const schemaItems = featured.slice(0, 20);
       const itemList = {
         '@context': 'https://schema.org',
         '@type': 'ItemList',
         name: `${cat.label.no} i ${place.name}`,
-        numberOfItems: featured.length,
-        itemListElement: featured.slice(0, 20).map((rec, idx) => ({
+        numberOfItems: schemaItems.length,
+        itemListElement: schemaItems.map((rec, idx) => ({
           '@type': 'ListItem',
           position: idx + 1,
           name: rec.name,
@@ -1406,7 +1409,56 @@ export async function generateSeoSite(options: GenerateSeoOptions = {}): Promise
     }
   }
 
-  // 6. Evergreen guides
+  // 6. Evergreen guides hub & guides
+  {
+    const routePath = '/guider/';
+    const html = renderLayout({
+      siteOrigin,
+      routePath,
+      title: `Guider for valg av entreprenør – ${SITE_NAME_NO}`,
+      description:
+        'Praktiske guider om Sentral godkjenning, tiltaksklasse 1–3 og hvordan du sjekker entreprenør eller håndverker før du skriver kontrakt.',
+      generatedAt,
+      breadcrumbs: [
+        { name: 'Kart', url: `${siteOrigin}/` },
+        { name: 'Guider', url: `${siteOrigin}${routePath}` },
+      ],
+      jsonLd: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          name: 'Guider i Norsk Entreprenørkart',
+          url: `${siteOrigin}${routePath}`,
+          inLanguage: 'nb-NO',
+        },
+      ],
+      bodyHtml: `
+        <div class="hero">
+          <h1>Guider for deg som skal velge entreprenør</h1>
+          <p>Enkle, faktabaserte veiledninger som hjelper deg å forstå offentlige godkjenninger og kontrollere håndverkere i Brønnøysundregistrene og DiBK før du inngår kontrakt.</p>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="/">Åpne det interaktive kartet</a>
+            <a class="btn btn-gold" href="/?sg=1">Kun med Sentral godkjenning</a>
+          </div>
+        </div>
+        <section class="block">
+          <h2>Alle guider</h2>
+          <div class="card-grid">
+            <a class="card" href="/guider/sentral-godkjenning/">
+              <div class="card-title">Hva er Sentral godkjenning og tiltaksklasse 1–3?</div>
+              <div class="card-desc">Forstå tiltaksklasse 1, 2 og 3, funksjonene SØK, PRO, UTF og KONTROLL, og hvordan du sjekker DiBK-status.</div>
+            </a>
+            <a class="card" href="/guider/sjekk-entreprenor/">
+              <div class="card-title">Slik sjekker du en entreprenør før kontrakt</div>
+              <div class="card-desc">6 konkrete steg for å kontrollere bedriftens status, MVA-registrering, godkjenning og historikk.</div>
+            </a>
+          </div>
+        </section>
+      `,
+    });
+    await writeAndRegister(routePath, html, '0.9', 'monthly');
+  }
+
   let guidePageCount = 0;
 
   // Guide 1: Sentral godkjenning & tiltaksklasse 1-3
@@ -1435,7 +1487,7 @@ export async function generateSeoSite(options: GenerateSeoOptions = {}): Promise
       generatedAt,
       breadcrumbs: [
         { name: 'Kart', url: `${siteOrigin}/` },
-        { name: 'Guider', url: `${siteOrigin}/fag/` },
+        { name: 'Guider', url: `${siteOrigin}/guider/` },
         { name: 'Sentral godkjenning', url: `${siteOrigin}${routePath}` },
       ],
       jsonLd: [
@@ -1520,7 +1572,7 @@ export async function generateSeoSite(options: GenerateSeoOptions = {}): Promise
       generatedAt,
       breadcrumbs: [
         { name: 'Kart', url: `${siteOrigin}/` },
-        { name: 'Guider', url: `${siteOrigin}/fag/` },
+        { name: 'Guider', url: `${siteOrigin}/guider/` },
         { name: 'Sjekk entreprenør', url: `${siteOrigin}${routePath}` },
       ],
       jsonLd: [
@@ -1616,7 +1668,7 @@ if (isEntrypoint) {
   generateSeoSite()
     .then((res) => {
       console.log(
-        `[seo] Generated ${res.pageCount} static pages (trades=${res.tradePageCount}, places=${res.placePageCount}, combos=${res.comboPageCount}, guides=${res.guidePageCount}, hubs=2) and ${res.sitemapUrlCount} sitemap URLs`
+        `[seo] Generated ${res.pageCount} static pages (trades=${res.tradePageCount}, places=${res.placePageCount}, combos=${res.comboPageCount}, guides=${res.guidePageCount}, hubs=3) and ${res.sitemapUrlCount} sitemap URLs`
       );
     })
     .catch((err) => {

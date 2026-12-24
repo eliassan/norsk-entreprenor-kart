@@ -120,7 +120,10 @@ export function slugifyNorwegian(input: string): string {
 
 function capitalizeWord(word: string): string {
   if (!word) return '';
-  return word.charAt(0).toLocaleUpperCase('nb-NO') + word.slice(1);
+  return word.replace(
+    /^(\(?)(.)/,
+    (_m, prefix: string, ch: string) => prefix + ch.toLocaleUpperCase('nb-NO')
+  );
 }
 
 /** Formats uppercase Norwegian place names (e.g. "MO I RANA") into natural Title Case. */

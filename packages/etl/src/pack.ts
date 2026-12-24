@@ -76,7 +76,7 @@ export function buildContractorsDataset(
       poststeder.push(cleanPoststed);
     }
 
-    const cleanKommune = (row.kommune?.trim() || cleanPoststed).toUpperCase();
+    const cleanKommune = (row.kommune?.trim() ?? '').toUpperCase();
     let kIdx = kommuneMap.get(cleanKommune);
     if (kIdx === undefined) {
       kIdx = kommuner.length;

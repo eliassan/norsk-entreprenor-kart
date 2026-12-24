@@ -726,6 +726,39 @@ export function lookupAddressInGeoIndex(
   return null;
 }
 
+const HOMONYMOUS_KOMMUNE_BY_NR: Record<string, Record<string, string>> = {
+  HERØY: {
+    '1515': 'HERØY (MØRE OG ROMSDAL)',
+    '1818': 'HERØY (NORDLAND)',
+  },
+  VÅLER: {
+    '3114': 'VÅLER (ØSTFOLD)',
+    '3018': 'VÅLER (ØSTFOLD)',
+    '0137': 'VÅLER (ØSTFOLD)',
+    '3419': 'VÅLER (INNLANDET)',
+    '0426': 'VÅLER (INNLANDET)',
+  },
+};
+
+/**
+ * Normalizes a Brreg municipality name to uppercase and disambiguates
+ * Norway's active homonymous municipalities using `kommunenummer`.
+ */
+export function normalizeBrregKommune(
+  kommune?: string | null,
+  kommunenummer?: string | null
+): string {
+  const upper = kommune?.trim().toUpperCase().replace(/\s+/g, ' ') ?? '';
+  if (!upper) return '';
+  const byNr = HOMONYMOUS_KOMMUNE_BY_NR[upper];
+  if (byNr && kommunenummer) {
+    const nr = kommunenummer.trim();
+    const disambiguated = byNr[nr];
+    if (disambiguated) return disambiguated;
+  }
+  return upper;
+}
+
 /**
  * Geocodes all Brreg candidates using the provided GeoIndex.
  */
@@ -767,7 +800,10 @@ export function geocodeCandidates(
       flags,
       emp: candidate.emp,
       poststed: match.poststed,
-      kommune: candidate.address?.kommune?.trim() || '',
+      kommune: normalizeBrregKommune(
+        candidate.address?.kommune,
+        candidate.address?.kommunenummer
+      ),
       matchType: match.matchType,
     });
   }

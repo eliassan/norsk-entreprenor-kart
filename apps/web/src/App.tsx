@@ -15,6 +15,7 @@ import { SearchFilterBar } from './components/SearchFilterBar.tsx';
 import { ShortlistDrawer } from './components/ShortlistDrawer.tsx';
 import { useUrlState } from './hooks/useUrlState.ts';
 import { formatAttributionDate, getInitialLanguage, getMessages, saveLanguage } from './i18n/index.ts';
+import { copyTextToClipboard } from './services/clipboard.ts';
 import { loadShortlist, saveShortlist } from './services/shortlist.ts';
 import type {
   CategoryCounts,
@@ -307,33 +308,7 @@ export default function App() {
 
   const handleShareView = useCallback(async () => {
     if (typeof window === 'undefined') return;
-    const url = window.location.href;
-    let copied = false;
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(url);
-        copied = true;
-      }
-    } catch {
-      copied = false;
-    }
-
-    if (!copied && typeof document !== 'undefined') {
-      try {
-        const textarea = document.createElement('textarea');
-        textarea.value = url;
-        textarea.setAttribute('readonly', '');
-        textarea.style.position = 'fixed';
-        textarea.style.opacity = '0';
-        document.body.appendChild(textarea);
-        textarea.select();
-        copied = document.execCommand('copy');
-        document.body.removeChild(textarea);
-      } catch {
-        copied = false;
-      }
-    }
-
+    const copied = await copyTextToClipboard(window.location.href);
     if (copied) {
       setLinkCopied(true);
       if (linkCopiedTimerRef.current !== null) {
@@ -696,6 +671,9 @@ export default function App() {
                       {linkCopied ? t.share.linkCopied : t.share.shareView}
                     </span>
                   </button>
+                  <span className="sr-only" role="status" aria-live="polite">
+                    {linkCopied ? t.share.linkCopied : ''}
+                  </span>
 
                   <button
                     type="button"

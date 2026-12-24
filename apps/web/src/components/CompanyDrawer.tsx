@@ -27,6 +27,7 @@ import { CATEGORY_BY_ID } from '@norsk-entreprenor-kart/shared';
 import type { BrregAddress, BrregDetail, CompanyDrawerProps } from '../types/contracts.ts';
 import { getMessages } from '../i18n/index.ts';
 import { fetchBrregDetail, normalizeWebsiteUrl } from '../services/brreg.ts';
+import { copyTextToClipboard } from '../services/clipboard.ts';
 import { CategoryBadge } from './CategoryIcon.tsx';
 
 function formatAddress(addr?: BrregAddress, hideStreet = false): string | null {
@@ -101,6 +102,19 @@ export function CompanyDrawer({
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<DragState>({ ...INITIAL_DRAG_STATE });
   const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copiedTimerRef = useRef<number | null>(null);
+  const shareCopiedTimerRef = useRef<number | null>(null);
+
+  const clearCopiedTimers = useCallback(() => {
+    if (copiedTimerRef.current !== null) {
+      window.clearTimeout(copiedTimerRef.current);
+      copiedTimerRef.current = null;
+    }
+    if (shareCopiedTimerRef.current !== null) {
+      window.clearTimeout(shareCopiedTimerRef.current);
+      shareCopiedTimerRef.current = null;
+    }
+  }, []);
 
   const clearDismissTimer = useCallback(() => {
     if (dismissTimerRef.current !== null) {
@@ -297,6 +311,7 @@ export function CompanyDrawer({
   };
 
   useEffect(() => {
+    clearCopiedTimers();
     setCopied(false);
     setShareCopied(false);
     if (!contractor) {
@@ -339,16 +354,10 @@ export function CompanyDrawer({
   }, [contractor, onClose]);
 
   useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 2000);
-    return () => clearTimeout(timer);
-  }, [copied]);
-
-  useEffect(() => {
-    if (!shareCopied) return;
-    const timer = setTimeout(() => setShareCopied(false), 2000);
-    return () => clearTimeout(timer);
-  }, [shareCopied]);
+    return () => {
+      clearCopiedTimers();
+    };
+  }, [clearCopiedTimers]);
 
   if (!contractor) {
     return null;
@@ -388,47 +397,38 @@ export function CompanyDrawer({
   const dibkUrl = `https://sgregister.dibk.no/enterprises/${encodeURIComponent(sgOrgnr)}`;
 
   const handleCopyOrgnr = async () => {
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(contractor.orgnr);
-      }
+    const ok = await copyTextToClipboard(contractor.orgnr);
+    if (ok) {
       setCopied(true);
-    } catch {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+      copiedTimerRef.current = window.setTimeout(() => {
+        setCopied(false);
+        copiedTimerRef.current = null;
+      }, 2000);
+    } else {
       setCopied(false);
     }
   };
 
   const handleShareCompany = async () => {
     if (typeof window === 'undefined') return;
-    const shareUrl = new URL(window.location.href);
+    const shareUrl = new URL(window.location.pathname || '/', window.location.origin);
+    shareUrl.searchParams.set('lat', contractor.lat.toFixed(5));
+    shareUrl.searchParams.set('lng', contractor.lon.toFixed(5));
+    shareUrl.searchParams.set('z', '14');
     shareUrl.searchParams.set('org', contractor.orgnr);
-    const url = shareUrl.toString();
-    let ok = false;
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(url);
-        ok = true;
-      }
-    } catch {
-      ok = false;
-    }
-    if (!ok && typeof document !== 'undefined') {
-      try {
-        const textarea = document.createElement('textarea');
-        textarea.value = url;
-        textarea.setAttribute('readonly', '');
-        textarea.style.position = 'fixed';
-        textarea.style.opacity = '0';
-        document.body.appendChild(textarea);
-        textarea.select();
-        ok = document.execCommand('copy');
-        document.body.removeChild(textarea);
-      } catch {
-        ok = false;
-      }
-    }
+    const ok = await copyTextToClipboard(shareUrl.toString());
     if (ok) {
       setShareCopied(true);
+      if (shareCopiedTimerRef.current !== null) {
+        window.clearTimeout(shareCopiedTimerRef.current);
+      }
+      shareCopiedTimerRef.current = window.setTimeout(() => {
+        setShareCopied(false);
+        shareCopiedTimerRef.current = null;
+      }, 2000);
     }
   };
 
@@ -533,6 +533,9 @@ export function CompanyDrawer({
                 <Share2 className="h-4 w-4" aria-hidden="true" />
               )}
             </button>
+            <span className="sr-only" role="status" aria-live="polite">
+              {shareCopied || copied ? t.drawer.copied : ''}
+            </span>
 
             <button
               type="button"

@@ -254,6 +254,8 @@ class MockWorker {
 }
 
 describe('App', () => {
+  const originalClipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+
   beforeEach(() => {
     MockWorker.instances = [];
     localStorage.clear();
@@ -262,6 +264,11 @@ describe('App', () => {
   });
 
   afterEach(() => {
+    if (originalClipboardDescriptor) {
+      Object.defineProperty(navigator, 'clipboard', originalClipboardDescriptor);
+    } else {
+      delete (navigator as { clipboard?: unknown }).clipboard;
+    }
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });

@@ -21,6 +21,7 @@ describe('seo helpers', () => {
     expect(slugifyNorwegian('Mo i Rana')).toBe('mo-i-rana');
     expect(slugifyNorwegian('VVS, Rør & Ventilasjon')).toBe('vvs-ror-ventilasjon');
     expect(slugifyNorwegian('  Midt-Telemark  ')).toBe('midt-telemark');
+    expect(slugifyNorwegian('Herøy (Møre og Romsdal)')).toBe('heroy-more-og-romsdal');
   });
 
   it('formats uppercase Norwegian place names into natural Title Case', () => {
@@ -30,6 +31,8 @@ describe('seo helpers', () => {
     expect(formatNorwegianPlaceName('ÅLESUND')).toBe('Ålesund');
     expect(formatNorwegianPlaceName('TROMSØ')).toBe('Tromsø');
     expect(formatNorwegianPlaceName('MIDT-TELEMARK')).toBe('Midt-Telemark');
+    expect(formatNorwegianPlaceName('HERØY (MØRE OG ROMSDAL)')).toBe('Herøy (Møre og Romsdal)');
+    expect(formatNorwegianPlaceName('VÅLER (ØSTFOLD)')).toBe('Våler (Østfold)');
     expect(formatNorwegianPlaceName('   ')).toBe('');
   });
 

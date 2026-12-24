@@ -30,6 +30,7 @@ const baseContractor: ContractorRecord = {
 
 describe('CompanyDrawer MVA status', () => {
   const originalMatchMedia = window.matchMedia;
+  const originalClipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
 
   beforeEach(() => {
     vi.resetAllMocks();
@@ -42,6 +43,12 @@ describe('CompanyDrawer MVA status', () => {
       configurable: true,
       value: originalMatchMedia,
     });
+    if (originalClipboardDescriptor) {
+      Object.defineProperty(navigator, 'clipboard', originalClipboardDescriptor);
+    } else {
+      delete (navigator as { clipboard?: unknown }).clipboard;
+    }
+    window.history.replaceState(null, '', '/');
   });
 
   it('preserves parent-inherited MVA registration when a branch returns false from Brreg', async () => {
@@ -371,7 +378,8 @@ describe('CompanyDrawer MVA status', () => {
     expect(hrefs.some((href) => href.includes('google.com/maps'))).toBe(false);
   });
 
-  it('copies a shareable company link with org query param', async () => {
+  it('copies a clean shareable company link centered on the contractor', async () => {
+    window.history.replaceState(null, '', '/?lat=63.40000&lng=10.40000&z=8&cat=3&sg=1');
     const writeTextMock = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
@@ -403,6 +411,11 @@ describe('CompanyDrawer MVA status', () => {
     });
     const copiedUrl = String(writeTextMock.mock.calls[0][0]);
     expect(copiedUrl).toContain(`org=${baseContractor.orgnr}`);
+    expect(copiedUrl).toContain(`lat=${baseContractor.lat.toFixed(5)}`);
+    expect(copiedUrl).toContain(`lng=${baseContractor.lon.toFixed(5)}`);
+    expect(copiedUrl).toContain('z=14');
+    expect(copiedUrl).not.toContain('cat=3');
+    expect(copiedUrl).not.toContain('sg=1');
     expect(screen.getByRole('button', { name: 'Kopiert!' })).toBeInTheDocument();
   });
 });

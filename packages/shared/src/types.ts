@@ -87,9 +87,10 @@ export function getSgSummary(dataset: ContractorsDataset, index: number): SgSumm
 export function unpackContractor(dataset: ContractorsDataset, index: number): ContractorRecord {
   const flags = dataset.flags[index] ?? 0;
   const poststedIdx = dataset.poststedIdx[index] ?? 0;
+  const kIdx = dataset.kommuneIdx?.[index];
   const kommune =
     dataset.kommuner && dataset.kommuneIdx
-      ? (dataset.kommuner[dataset.kommuneIdx[index] ?? 0] ?? '')
+      ? (kIdx !== undefined ? (dataset.kommuner[kIdx] ?? '') : '')
       : undefined;
   return {
     index,

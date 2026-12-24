@@ -23,15 +23,28 @@ describe('generateSeoSite', () => {
         await readFile(mockDatasetPath, 'utf8')
       ) as ContractorsDataset;
 
-      // Inject an XSS-like contractor name and a kommune lookup to test escaping + primary grouping
+      // Inject an XSS-like contractor name, a kommune lookup, and an empty-kommune NESTTUN record
+      // to test escaping, primary grouping, and fallback normalization.
       const mutated: ContractorsDataset = {
         ...baseDataset,
         name: baseDataset.name.map((n, i) =>
           i === 0 ? `<script>alert("x")</script> & Co 'AS'` : n
         ),
-        kommuner: baseDataset.poststeder.map((p) => (p === 'NESTTUN' ? 'BERGEN' : p)),
+        kommuner: baseDataset.poststeder.map((p) => (p === 'NESTTUN' ? '' : p)),
         kommuneIdx: baseDataset.poststedIdx,
       };
+      const nesttunIdx = baseDataset.poststeder.indexOf('NESTTUN');
+      if (nesttunIdx === -1) {
+        mutated.poststeder = [...baseDataset.poststeder, 'NESTTUN'];
+        mutated.poststedIdx = baseDataset.poststedIdx.map((idx, i) =>
+          i === baseDataset.count - 1 ? mutated.poststeder.length - 1 : idx
+        );
+        mutated.kommuner = [...(mutated.kommuner ?? []), ''];
+        mutated.kommuneIdx = (mutated.kommuneIdx ?? []).map((idx, i) =>
+          i === baseDataset.count - 1 ? (mutated.kommuner?.length ?? 1) - 1 : idx
+        );
+        mutated.name[baseDataset.count - 1] = 'Nesttun Fallback Test AS';
+      }
 
       await writeFile(path.join(dataDir, 'contractors.abc12345.json'), JSON.stringify(mutated), 'utf8');
       await writeFile(
@@ -59,15 +72,19 @@ describe('generateSeoSite', () => {
       expect(res.placePageCount).toBeGreaterThan(0);
       expect(res.sitemapUrlCount).toBe(res.pageCount + 1);
 
+      const seoCss = await readFile(path.join(tmpDist, 'seo.css'), 'utf8');
+      expect(seoCss).toContain('.site-header');
+
       const sitemap = await readFile(res.sitemapPath, 'utf8');
       expect(sitemap).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">');
       expect(sitemap).toContain(`<loc>${SITE_ORIGIN}/</loc>`);
+      expect(sitemap).toContain(`<loc>${SITE_ORIGIN}/guider/</loc>`);
       expect(sitemap).toContain(`<lastmod>2026-12-20</lastmod>`);
 
       const locMatches = Array.from(sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)).map((m) => m[1]);
       expect(locMatches.length).toBe(res.sitemapUrlCount);
 
-      // Verify every sitemap route maps to a real HTML file with canonical + valid JSON-LD + no raw <script> injection
+      // Verify every sitemap route maps to a real HTML file with canonical + valid JSON-LD + /seo.css + no raw <script> injection
       for (const loc of locMatches) {
         expect(loc.startsWith(`${SITE_ORIGIN}/`)).toBe(true);
         const rel = loc.slice(SITE_ORIGIN.length).replace(/^\/+|\/+$/g, '');
@@ -75,6 +92,8 @@ describe('generateSeoSite', () => {
         const htmlPath = path.join(tmpDist, rel, 'index.html');
         const html = await readFile(htmlPath, 'utf8');
         expect(html).toContain(`<link rel="canonical" href="${loc}" />`);
+        expect(html).toContain('<link rel="stylesheet" href="/seo.css" />');
+        expect(html).not.toContain('<style>');
         expect(html).not.toContain('<script>alert("x")</script>');
 
         const jsonLdBlocks = Array.from(
@@ -82,9 +101,20 @@ describe('generateSeoSite', () => {
         );
         expect(jsonLdBlocks.length).toBeGreaterThan(0);
         for (const block of jsonLdBlocks) {
-          expect(() => JSON.parse(block[1])).not.toThrow();
+          const parsed = JSON.parse(block[1]) as {
+            '@type'?: string;
+            numberOfItems?: number;
+            itemListElement?: unknown[];
+          };
+          if (parsed['@type'] === 'ItemList') {
+            expect(parsed.numberOfItems).toBe(parsed.itemListElement?.length);
+          }
         }
       }
+
+      // Check empty kommune + NESTTUN fell back to /sted/bergen/
+      const bergenHtml = await readFile(path.join(tmpDist, 'sted', 'bergen', 'index.html'), 'utf8');
+      expect(bergenHtml).toContain('Nesttun');
 
       // Check all 9 trade pages exist
       for (const seo of Object.values(CATEGORY_SEO)) {
@@ -92,13 +122,19 @@ describe('generateSeoSite', () => {
         expect(html).toContain(`https://entreprenorkart.no/fag/${seo.slug}/`);
       }
 
-      // Verify both evergreen guides exist
+      // Verify guides hub and both evergreen guides exist with /guider/ breadcrumbs
+      const guidesHub = await readFile(path.join(tmpDist, 'guider', 'index.html'), 'utf8');
+      expect(guidesHub).toContain('/guider/sentral-godkjenning/');
+      expect(guidesHub).toContain('/guider/sjekk-entreprenor/');
+
       const sgGuide = await readFile(
         path.join(tmpDist, 'guider', 'sentral-godkjenning', 'index.html'),
         'utf8'
       );
       expect(sgGuide).toContain('FAQPage');
       expect(sgGuide).toContain('/?sg=1');
+      expect(sgGuide).toContain(`${SITE_ORIGIN}/guider/`);
+      expect(sgGuide).toContain('href="/guider/"');
 
       const checkGuide = await readFile(
         path.join(tmpDist, 'guider', 'sjekk-entreprenor', 'index.html'),
@@ -106,6 +142,8 @@ describe('generateSeoSite', () => {
       );
       expect(checkGuide).toContain('Brønnøysundregistrene');
       expect(checkGuide).toContain('/?sg=1&amp;mva=1');
+      expect(checkGuide).toContain(`${SITE_ORIGIN}/guider/`);
+      expect(checkGuide).toContain('href="/guider/"');
     } finally {
       await rm(tmpDist, { recursive: true, force: true });
     }
