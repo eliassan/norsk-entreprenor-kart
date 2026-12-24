@@ -6,13 +6,139 @@
     <meta name="theme-color" content="#0f172a" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Entreprenørkart" />
+    <title>Norsk Entreprenørkart – Finn bygg-, anleggs- og håndverksbedrifter med Sentral godkjenning</title>
+    <meta
+      name="description"
+      content="Interaktivt kart over 53 000+ norske bygg-, anleggs- og håndverksbedrifter. Søk lokalt og filtrer på fag, MVA-registeret, bedriftsstørrelse og Sentral godkjenning (tiltaksklasse 1–3)."
+    />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://entreprenorkart.no/" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="nb_NO" />
+    <meta property="og:locale:alternate" content="en_GB" />
+    <meta property="og:site_name" content="Norsk Entreprenørkart" />
+    <meta property="og:title" content="Norsk Entreprenørkart – Finn lokale entreprenører og håndverkere" />
+    <meta
+      property="og:description"
+      content="Utforsk 53 000+ bygg-, anleggs- og håndverksbedrifter i hele Norge med oppdaterte data fra Brønnøysundregistrene, DiBK (Sentral godkjenning) og Kartverket."
+    />
+    <meta property="og:url" content="https://entreprenorkart.no/" />
+    <meta property="og:image" content="https://entreprenorkart.no/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Norsk Entreprenørkart – interaktivt kart over norske bygg- og anleggsbedrifter med Sentral godkjenning" />
+
+    <!-- Twitter / X -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Norsk Entreprenørkart – Finn lokale entreprenører og håndverkere" />
+    <meta
+      name="twitter:description"
+      content="Gratis og åpent kart over 53 000+ norske bygg-, anleggs- og håndverksbedrifter med Sentral godkjenning."
+    />
+    <meta name="twitter:image" content="https://entreprenorkart.no/og-image.png" />
+
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <title>Norsk Entreprenørkart</title>
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://entreprenorkart.no/#website",
+            "url": "https://entreprenorkart.no/",
+            "name": "Norsk Entreprenørkart",
+            "alternateName": "entreprenorkart.no",
+            "inLanguage": ["nb-NO", "en"],
+            "description": "Interaktivt kart over norske bygg-, anleggs- og håndverksbedrifter med Sentral godkjenning."
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://entreprenorkart.no/#app",
+            "url": "https://entreprenorkart.no/",
+            "name": "Norsk Entreprenørkart",
+            "applicationCategory": "BusinessApplication",
+            "operatingSystem": "Web",
+            "inLanguage": ["nb-NO", "en"],
+            "isAccessibleForFree": true,
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "NOK"
+            },
+            "featureList": [
+              "Interaktivt kart over norske bygg-, anleggs- og håndverksbedrifter (NACE 41–43)",
+              "Filtrering på 9 fagkategorier, bedriftsstørrelse og MVA-registrering",
+              "Sentral godkjenning og tiltaksklasse 1–3 fra DiBK",
+              "Live bedriftsoppslag mot Brønnøysundregistrene",
+              "Delbare kartlenker og lokal huskeliste"
+            ],
+            "areaServed": {
+              "@type": "Country",
+              "name": "Norway"
+            }
+          },
+          {
+            "@type": "Dataset",
+            "@id": "https://entreprenorkart.no/#dataset",
+            "name": "Norsk Entreprenørkart – Register over bygg- og anleggsbedrifter",
+            "description": "Ukentlig oppdatert oversikt over aktive norske entreprenører og håndverksbedrifter (NACE 41–43) sammenslått fra åpne offentlige registre.",
+            "url": "https://entreprenorkart.no/",
+            "inLanguage": "nb-NO",
+            "spatialCoverage": {
+              "@type": "Place",
+              "name": "Norge"
+            },
+            "license": [
+              "https://data.norge.no/nlod/no/2.0",
+              "https://creativecommons.org/licenses/by/4.0/"
+            ],
+            "isBasedOn": [
+              {
+                "@type": "Dataset",
+                "name": "Brønnøysundregistrene – Enhetsregisteret",
+                "url": "https://data.brreg.no"
+              },
+              {
+                "@type": "Dataset",
+                "name": "Direktoratet for byggkvalitet (DiBK) – Sentral godkjenning",
+                "url": "https://sgregister.dibk.no"
+              },
+              {
+                "@type": "Dataset",
+                "name": "Kartverket / Geonorge – Matrikkelen Adresse",
+                "url": "https://www.geonorge.no"
+              }
+            ]
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <main style="max-width:760px;margin:0 auto;padding:32px 20px;font-family:system-ui,-apple-system,sans-serif;color:#0f172a;line-height:1.6;">
+        <h1>Norsk Entreprenørkart</h1>
+        <p>
+          Norsk Entreprenørkart er et gratis, åpent og interaktivt kart over mer enn 53 000 aktive
+          bygg-, anleggs- og håndverksbedrifter (NACE 41–43) i hele Norge. Dataene oppdateres
+          ukentlig fra Brønnøysundregistrene, Direktoratet for byggkvalitet (DiBK – Sentral
+          godkjenning) og Kartverket / Geonorge.
+        </p>
+        <p>Aktiver JavaScript for å bruke det interaktive kartet, eller utforsk de statiske oversiktssidene:</p>
+        <ul>
+          <li><a href="/fag/">Alle fagkategorier (elektriker, rørlegger, tømrer, graving m.m.)</a></li>
+          <li><a href="/steder/">Entreprenører etter sted og kommune</a></li>
+          <li><a href="/guider/sentral-godkjenning/">Guide: Hva er Sentral godkjenning og tiltaksklasse 1–3?</a></li>
+          <li><a href="/guider/sjekk-entreprenor/">Guide: Slik sjekker du en entreprenør før du skriver kontrakt</a></li>
+        </ul>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

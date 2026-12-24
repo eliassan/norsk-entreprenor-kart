@@ -18,6 +18,7 @@ import {
   Info,
   Loader2,
   MapPin,
+  Share2,
   Star,
   Users,
   X,
@@ -27,6 +28,7 @@ import type { BrregAddress, BrregDetail, CompanyDrawerProps } from '../types/con
 import { translateNaceDescription, translateOrgForm } from '../i18n/externalData.ts';
 import { getMessages } from '../i18n/index.ts';
 import { fetchBrregDetail, normalizeWebsiteUrl } from '../services/brreg.ts';
+import { copyTextToClipboard } from '../services/clipboard.ts';
 import { CategoryBadge } from './CategoryIcon.tsx';
 
 function formatAddress(addr?: BrregAddress, hideStreet = false): string | null {
@@ -92,6 +94,7 @@ export function CompanyDrawer({
   const [brreg, setBrreg] = useState<BrregDetail | null>(null);
   const [loadingLive, setLoadingLive] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
   const [dragY, setDragY] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const [isDismissing, setIsDismissing] = useState(false);
@@ -100,6 +103,19 @@ export function CompanyDrawer({
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<DragState>({ ...INITIAL_DRAG_STATE });
   const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copiedTimerRef = useRef<number | null>(null);
+  const shareCopiedTimerRef = useRef<number | null>(null);
+
+  const clearCopiedTimers = useCallback(() => {
+    if (copiedTimerRef.current !== null) {
+      window.clearTimeout(copiedTimerRef.current);
+      copiedTimerRef.current = null;
+    }
+    if (shareCopiedTimerRef.current !== null) {
+      window.clearTimeout(shareCopiedTimerRef.current);
+      shareCopiedTimerRef.current = null;
+    }
+  }, []);
 
   const clearDismissTimer = useCallback(() => {
     if (dismissTimerRef.current !== null) {
@@ -296,7 +312,9 @@ export function CompanyDrawer({
   };
 
   useEffect(() => {
+    clearCopiedTimers();
     setCopied(false);
+    setShareCopied(false);
     if (!contractor) {
       setBrreg(null);
       setLoadingLive(false);
@@ -337,10 +355,10 @@ export function CompanyDrawer({
   }, [contractor, onClose]);
 
   useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 2000);
-    return () => clearTimeout(timer);
-  }, [copied]);
+    return () => {
+      clearCopiedTimers();
+    };
+  }, [clearCopiedTimers]);
 
   if (!contractor) {
     return null;
@@ -376,13 +394,38 @@ export function CompanyDrawer({
   const dibkUrl = `https://sgregister.dibk.no/enterprises/${encodeURIComponent(sgOrgnr)}`;
 
   const handleCopyOrgnr = async () => {
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(contractor.orgnr);
-      }
+    const ok = await copyTextToClipboard(contractor.orgnr);
+    if (ok) {
       setCopied(true);
-    } catch {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+      copiedTimerRef.current = window.setTimeout(() => {
+        setCopied(false);
+        copiedTimerRef.current = null;
+      }, 2000);
+    } else {
       setCopied(false);
+    }
+  };
+
+  const handleShareCompany = async () => {
+    if (typeof window === 'undefined') return;
+    const shareUrl = new URL(window.location.pathname || '/', window.location.origin);
+    shareUrl.searchParams.set('lat', contractor.lat.toFixed(5));
+    shareUrl.searchParams.set('lng', contractor.lon.toFixed(5));
+    shareUrl.searchParams.set('z', '14');
+    shareUrl.searchParams.set('org', contractor.orgnr);
+    const ok = await copyTextToClipboard(shareUrl.toString());
+    if (ok) {
+      setShareCopied(true);
+      if (shareCopiedTimerRef.current !== null) {
+        window.clearTimeout(shareCopiedTimerRef.current);
+      }
+      shareCopiedTimerRef.current = window.setTimeout(() => {
+        setShareCopied(false);
+        shareCopiedTimerRef.current = null;
+      }, 2000);
     }
   };
 
@@ -470,6 +513,27 @@ export function CompanyDrawer({
           </div>
 
           <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              onClick={handleShareCompany}
+              aria-label={shareCopied ? t.drawer.copied : t.drawer.shareCompany}
+              title={shareCopied ? t.drawer.copied : t.drawer.shareCompany}
+              className={`flex h-9 w-9 items-center justify-center rounded-lg border transition-colors focus-visible:outline-2 focus-visible:outline-blue-600 ${
+                shareCopied
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-600 hover:bg-emerald-100'
+                  : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-900'
+              }`}
+            >
+              {shareCopied ? (
+                <Check className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+              ) : (
+                <Share2 className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
+            <span className="sr-only" role="status" aria-live="polite">
+              {shareCopied || copied ? t.drawer.copied : ''}
+            </span>
+
             <button
               type="button"
               onClick={() => onToggleShortlist(contractor.orgnr)}

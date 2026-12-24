@@ -89,6 +89,7 @@ describe('Columnar dataset packing & ETL orchestration', () => {
           flags: FLAG_IS_BRANCH | FLAG_MVA | FLAG_SENTRAL_GODKJENNING,
           emp: 8,
           poststed: 'oslo',
+          kommune: 'oslo',
           matchType: 'exact',
         },
         {
@@ -135,9 +136,15 @@ describe('Columnar dataset packing & ETL orchestration', () => {
       const branchIdx = result.dataset.orgnr.indexOf('971000002');
       const unpacked = unpackContractor(result.dataset, branchIdx);
       expect(unpacked.poststed).toBe('OSLO');
+      expect(unpacked.kommune).toBe('OSLO');
       expect(unpacked.isApproved).toBe(true);
       expect(unpacked.isBranch).toBe(true);
       expect(getSgSummary(result.dataset, branchIdx)?.maxClass).toBe(2);
+
+      // Leaves kommune empty when omitted so static SEO fallback can normalize poststed
+      const fallbackIdx = result.dataset.orgnr.indexOf('911000001');
+      expect(unpackContractor(result.dataset, fallbackIdx).kommune).toBe('');
+      expect(result.dataset.kommuner).toEqual(['', 'OSLO']);
 
       const files = await readdir(outDir);
       expect(files).toContain('mock-contractors.json');

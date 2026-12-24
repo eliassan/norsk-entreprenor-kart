@@ -254,6 +254,8 @@ class MockWorker {
 }
 
 describe('App', () => {
+  const originalClipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+
   beforeEach(() => {
     MockWorker.instances = [];
     localStorage.clear();
@@ -262,6 +264,11 @@ describe('App', () => {
   });
 
   afterEach(() => {
+    if (originalClipboardDescriptor) {
+      Object.defineProperty(navigator, 'clipboard', originalClipboardDescriptor);
+    } else {
+      delete (navigator as { clipboard?: unknown }).clipboard;
+    }
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -346,7 +353,9 @@ describe('App', () => {
 
     const footer = screen.getByRole('contentinfo');
     expect(document.documentElement.lang).toBe('nb');
-    expect(document.title).toBe('Norsk Entreprenørkart');
+    expect(document.title).toBe(
+      'Norsk Entreprenørkart – Finn bygg-, anleggs- og håndverksbedrifter med Sentral godkjenning'
+    );
     expect(footer).toHaveTextContent(formatAttribution('no', mockDataset.generatedAt));
     expect(footer).toHaveTextContent(
       '© OpenStreetMap-bidragsytere · OpenFreeMap · © OpenMapTiles · Data: Brønnøysundregistrene (NLOD 2.0), Kartverket (CC BY 4.0), Datakilde: DiBK (hentet '
@@ -363,7 +372,9 @@ describe('App', () => {
     await user.click(screen.getByRole('button', { name: 'EN' }));
 
     expect(document.documentElement.lang).toBe('en');
-    expect(document.title).toBe('Norwegian Contractor Map');
+    expect(document.title).toBe(
+      'Norwegian Contractor Map – Find Construction & Trades Contractors in Norway'
+    );
     expect(footer).toHaveTextContent(formatAttribution('en', mockDataset.generatedAt));
     expect(footer).toHaveTextContent(
       '© OpenStreetMap contributors · OpenFreeMap · © OpenMapTiles · Data: Brønnøysundregistrene (NLOD 2.0), Kartverket (CC BY 4.0), Source: DiBK (fetched 2026-12-13, CC BY 4.0)'
@@ -374,7 +385,9 @@ describe('App', () => {
 
     await user.click(screen.getByRole('button', { name: 'NO' }));
     expect(document.documentElement.lang).toBe('nb');
-    expect(document.title).toBe('Norsk Entreprenørkart');
+    expect(document.title).toBe(
+      'Norsk Entreprenørkart – Finn bygg-, anleggs- og håndverksbedrifter med Sentral godkjenning'
+    );
     expect(footer).toHaveTextContent(formatAttribution('no', mockDataset.generatedAt));
 
     // Verify mobile collapsible attribution pill toggles popover with clickable links
@@ -539,5 +552,67 @@ describe('App', () => {
     await waitFor(() => {
       expect(screen.getByTestId('company-drawer')).toBeInTheDocument();
     });
+  });
+
+  it('updates document.title dynamically, links to directory/guides, and copies share link', async () => {
+    const user = userEvent.setup();
+    const writeTextMock = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: writeTextMock },
+    });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        if (String(input).endsWith('data/mock-contractors.json')) {
+          return new Response(JSON.stringify(mockDataset), { status: 200 });
+        }
+        return new Response(null, { status: 404 });
+      })
+    );
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('map-view')).toHaveAttribute('data-ready', 'true');
+    });
+
+    expect(document.title).toBe(
+      'Norsk Entreprenørkart – Finn bygg-, anleggs- og håndverksbedrifter med Sentral godkjenning'
+    );
+
+    const footer = screen.getByRole('contentinfo');
+    expect(footer.querySelector('a[href="/fag/"]')).toHaveTextContent('Fag & steder');
+    expect(footer.querySelector('a[href="/guider/sentral-godkjenning/"]')).toHaveTextContent(
+      'Guider'
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Toggle Cat 0' }));
+    await waitFor(() => {
+      expect(document.title).toBe('Bygg & Totalentreprenør – Norsk Entreprenørkart');
+    });
+
+    await user.click(screen.getByTestId('mock-select-first'));
+    await waitFor(() => {
+      expect(document.title).toContain(mockDataset.name[0]);
+      expect(document.title).toContain('Norsk Entreprenørkart');
+    });
+
+    const shareButton = screen.getByRole('button', { name: 'Kopier lenke til kartvisningen' });
+    await user.click(shareButton);
+    await waitFor(() => {
+      expect(writeTextMock).toHaveBeenCalledWith(window.location.href);
+    });
+    expect(screen.getByRole('button', { name: 'Kopiert!' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'EN' }));
+    await waitFor(() => {
+      expect(document.title).toContain('Norwegian Contractor Map');
+    });
+    expect(footer.querySelector('a[href="/fag/"]')).toHaveTextContent('Directory');
+    expect(footer.querySelector('a[href="/guider/sentral-godkjenning/"]')).toHaveTextContent(
+      'Guides'
+    );
   });
 });

@@ -61,6 +61,16 @@ export interface Messages {
     brreg: string;
     dibk: string;
     naceLabel: string;
+    shareCompany: string;
+  };
+  share: {
+    shareView: string;
+    shareViewAria: string;
+    linkCopied: string;
+  };
+  footer: {
+    directory: string;
+    guides: string;
   };
   shortlist: {
     title: string;
@@ -167,6 +177,16 @@ export const MESSAGES: Record<Language, Messages> = {
       brreg: 'Brønnøysundregistrene',
       dibk: 'DiBK-registeret',
       naceLabel: 'NACE-kode',
+      shareCompany: 'Del firmalenke',
+    },
+    share: {
+      shareView: 'Del',
+      shareViewAria: 'Kopier lenke til kartvisningen',
+      linkCopied: 'Kopiert!',
+    },
+    footer: {
+      directory: 'Fag & steder',
+      guides: 'Guider',
     },
     shortlist: {
       title: 'Huskeliste',
@@ -277,6 +297,16 @@ export const MESSAGES: Record<Language, Messages> = {
       brreg: 'Brønnøysundregistrene',
       dibk: 'DiBK Registry',
       naceLabel: 'NACE code',
+      shareCompany: 'Share company link',
+    },
+    share: {
+      shareView: 'Share',
+      shareViewAria: 'Copy link to current map view',
+      linkCopied: 'Copied!',
+    },
+    footer: {
+      directory: 'Directory',
+      guides: 'Guides',
     },
     shortlist: {
       title: 'Shortlist',

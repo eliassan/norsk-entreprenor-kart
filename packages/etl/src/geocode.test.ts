@@ -12,6 +12,7 @@ import {
   buildGeoIndexFromZip,
   convertToWgs84,
   geocodeCandidates,
+  normalizeBrregKommune,
   normalizeNorwegianStreet,
   parseAtomFeedForNationalCsvZip,
   parseBrregAddress,
@@ -346,5 +347,14 @@ describe('Geonorge Atom feed & geocoding', () => {
     expect(enkUnit.flags & FLAG_APPROX_COORDS).toBe(FLAG_APPROX_COORDS);
     expect(enkUnit.lat).toBeCloseTo(59.914, 4);
     expect(enkUnit.lon).toBeCloseTo(10.752, 4);
+  });
+
+  it('disambiguates homonymous Norwegian municipalities by kommunenummer', () => {
+    expect(normalizeBrregKommune('Herøy', '1515')).toBe('HERØY (MØRE OG ROMSDAL)');
+    expect(normalizeBrregKommune('HERØY', '1818')).toBe('HERØY (NORDLAND)');
+    expect(normalizeBrregKommune('Våler', '3114')).toBe('VÅLER (ØSTFOLD)');
+    expect(normalizeBrregKommune('Våler', '3419')).toBe('VÅLER (INNLANDET)');
+    expect(normalizeBrregKommune('Oslo', '0301')).toBe('OSLO');
+    expect(normalizeBrregKommune('  ', '0301')).toBe('');
   });
 });
