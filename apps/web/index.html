@@ -89,29 +89,34 @@
             "description": "Ukentlig oppdatert oversikt over aktive norske entreprenører og håndverksbedrifter (NACE 41–43) sammenslått fra åpne offentlige registre.",
             "url": "https://entreprenorkart.no/",
             "inLanguage": "nb-NO",
+            "creator": {
+              "@type": "Organization",
+              "name": "Norsk Entreprenørkart",
+              "url": "https://entreprenorkart.no/"
+            },
             "spatialCoverage": {
               "@type": "Place",
               "name": "Norge"
             },
-            "license": [
-              "https://data.norge.no/nlod/no/2.0",
-              "https://creativecommons.org/licenses/by/4.0/"
-            ],
+            "license": "https://creativecommons.org/licenses/by/4.0/",
             "isBasedOn": [
               {
-                "@type": "Dataset",
+                "@type": "CreativeWork",
                 "name": "Brønnøysundregistrene – Enhetsregisteret",
-                "url": "https://data.brreg.no"
+                "url": "https://data.brreg.no",
+                "license": "https://data.norge.no/nlod/no/2.0"
               },
               {
-                "@type": "Dataset",
+                "@type": "CreativeWork",
                 "name": "Direktoratet for byggkvalitet (DiBK) – Sentral godkjenning",
-                "url": "https://sgregister.dibk.no"
+                "url": "https://sgregister.dibk.no",
+                "license": "https://creativecommons.org/licenses/by/4.0/"
               },
               {
-                "@type": "Dataset",
+                "@type": "CreativeWork",
                 "name": "Kartverket / Geonorge – Matrikkelen Adresse",
-                "url": "https://www.geonorge.no"
+                "url": "https://www.geonorge.no",
+                "license": "https://creativecommons.org/licenses/by/4.0/"
               }
             ]
           }

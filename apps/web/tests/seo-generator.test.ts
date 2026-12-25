@@ -175,3 +175,57 @@ describe('generateSeoSite', () => {
     }
   });
 });
+
+function collectDatasetNodes(value: unknown, out: Array<Record<string, unknown>> = []) {
+  if (Array.isArray(value)) {
+    for (const item of value) collectDatasetNodes(item, out);
+  } else if (value && typeof value === 'object') {
+    const obj = value as Record<string, unknown>;
+    if (obj['@type'] === 'Dataset') out.push(obj);
+    for (const v of Object.values(obj)) collectDatasetNodes(v, out);
+  }
+  return out;
+}
+
+describe('index.html structured data', () => {
+  it('defines a single valid Dataset node without nested Dataset entities', async () => {
+    const indexPath = resolve(__dirname, '../index.html');
+    const html = await readFile(indexPath, 'utf8');
+    const match = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+    expect(match).not.toBeNull();
+
+    const parsed = JSON.parse(match![1]) as unknown;
+    const datasets = collectDatasetNodes(parsed);
+    expect(datasets).toHaveLength(1);
+
+    const ds = datasets[0];
+    expect(ds['@id']).toBe('https://entreprenorkart.no/#dataset');
+    expect(typeof ds.name).toBe('string');
+    expect((ds.name as string).trim().length).toBeGreaterThan(0);
+
+    expect(typeof ds.description).toBe('string');
+    const descLen = (ds.description as string).length;
+    expect(descLen).toBeGreaterThanOrEqual(50);
+    expect(descLen).toBeLessThanOrEqual(5000);
+
+    const creator = ds.creator as Record<string, unknown> | undefined;
+    expect(creator).toBeDefined();
+    expect(typeof creator?.['@type']).toBe('string');
+    expect(typeof creator?.name).toBe('string');
+    expect((creator?.name as string).trim().length).toBeGreaterThan(0);
+
+    expect(typeof ds.license).toBe('string');
+    expect((ds.license as string).startsWith('https://')).toBe(true);
+
+    const isBasedOn = ds.isBasedOn as Array<Record<string, unknown>> | undefined;
+    expect(Array.isArray(isBasedOn)).toBe(true);
+    expect(isBasedOn!.length).toBe(3);
+    for (const source of isBasedOn!) {
+      expect(source['@type']).toBe('CreativeWork');
+      expect(typeof source.name).toBe('string');
+      expect((source.name as string).trim().length).toBeGreaterThan(0);
+      expect(typeof source.url).toBe('string');
+      expect((source.url as string).startsWith('https://')).toBe(true);
+    }
+  });
+});
